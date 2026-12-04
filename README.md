@@ -42,7 +42,7 @@ flowchart TD
 
 ## Core Capabilities
 
-- **True Siri-Like Floating Presence:** Circle-free draggable pet sprite & glass HUD over every app on Windows (`Electron` always-on-top) and Android (`MinnieOverlayService` + `MinnieAssistActivity` Digital Assistant gesture + `Ask Minnie` Quick Settings Tile). Clicking `✕` closes only the UI and immediately stops active microphone capture.
+- **True Siri-Like Floating Presence:** Circle-free Pure Minnie draggable pet sprite & compact cloud speech bubble over every app on Windows (`Electron` always-on-top; right-click for optional full HUD) and Android (`MinnieOverlayService` + `MinnieAssistActivity` Digital Assistant gesture + `Ask Minnie` Quick Settings Tile), with paw-wave greetings, tail-wag wiggles, and live mouth lip-sync. Clicking `✕` closes only the UI and immediately stops active microphone capture.
 - **Continuous Voice Conversation:** Summon once, keep issuing commands naturally after each reply, and exit cleanly when you say *"Thank you"* or *"Bye"*.
 - **Full 3rd-Party App Control:**
   - **Windows:** Overwrite fields (`ui_overwrite`), pick dropdowns (`ui_select_dropdown`), click buttons/radios/toggles (`ui_click_button`), move OS cursor smoothly via UIAutomation or Gemini Vision coordinates (`cursor_action`), and select/replace editor text (`editor_cursor`).
@@ -62,7 +62,7 @@ flowchart TD
 ├── mobile-app/
 │   ├── www/                        # Hybrid Android/iOS UI & Gemini live client
 │   └── android/app/src/main/       # Native Kotlin services (Accessibility, Overlay, Assist, Quick Tile)
-├── public/                         # Minnie pug sprite cutouts (idle, tilt, bark)
+├── public/                         # Minnie pug sprite cutouts (idle, tilt, bark, wave)
 ├── prisma/                         # SQLite schema
 ├── scripts/                        # Standalone Next.js & electron-builder pack hooks
 └── src/

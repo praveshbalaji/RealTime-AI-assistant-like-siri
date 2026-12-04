@@ -17,6 +17,7 @@ import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 object MinnieActions {
 
@@ -24,6 +25,7 @@ object MinnieActions {
     const val KEY_API = "gemini_api_key"
     val DEFAULT_GEMINI_KEY: String get() = BuildConfig.DEFAULT_GEMINI_KEY
     @Volatile var lastAiError: String = ""
+    private val modelCooldownUntil = ConcurrentHashMap<String, Long>()
 
     private val APP_PACKAGE_ALIASES = mapOf(
         "whatsapp" to listOf("com.whatsapp", "com.whatsapp.w4b"),
@@ -338,16 +340,19 @@ object MinnieActions {
             "{\"type\":\"web_search\",\"query\":\"...\"}, {\"type\":\"play_music\",\"query\":\"...\"}."
         )
 
-        val models = listOf("gemini-3.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-flash-lite-latest")
+        val models = listOf("gemini-3.1-flash-lite", "gemini-3.1-flash-lite-preview", "gemini-flash-latest", "gemini-3.5-flash")
+        val now = System.currentTimeMillis()
+        val activeModels = models.filter { now >= (modelCooldownUntil[it] ?: 0L) }
+        val chain = activeModels.ifEmpty { models }
         lastAiError = ""
-        for (model in models) {
+        for (model in chain) {
             var conn: HttpURLConnection? = null
             try {
                 val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
                 conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
-                    connectTimeout = 10000
-                    readTimeout = 15000
+                    connectTimeout = 4500
+                    readTimeout = 7000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                     setRequestProperty("X-goog-api-key", key)
@@ -355,7 +360,7 @@ object MinnieActions {
                 val body = JSONObject().apply {
                     put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sys))))
                     put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", userText)))))
-                    put("generationConfig", JSONObject().put("temperature", 0.35).put("maxOutputTokens", 350))
+                    put("generationConfig", JSONObject().put("temperature", 0.35).put("maxOutputTokens", 260))
                 }
                 OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
                 val code = conn.responseCode
@@ -372,6 +377,9 @@ object MinnieActions {
                     if (out.isNotEmpty()) return out
                 } else {
                     lastAiError = "$model HTTP $code"
+                    if (code == 429 || code == 404 || code == 503) {
+                        modelCooldownUntil[model] = System.currentTimeMillis() + 120_000L
+                    }
                 }
             } catch (t: Throwable) {
                 lastAiError = t.message ?: "Network error"

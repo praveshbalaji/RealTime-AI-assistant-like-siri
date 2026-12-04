@@ -72,7 +72,7 @@ async function transcribeWithGemini(samples: Float32Array, apiKey: string): Prom
   const wavBase64 = encodePcmFloat32ToWav(samples, 16000).toString('base64');
   const res = await callGeminiGenerateContent({
     apiKey,
-    models: GEMINI_AUDIO_MODELS,
+    models: ['gemini-3.5-flash'],
     contents: [
       {
         role: 'user',
@@ -88,13 +88,13 @@ async function transcribeWithGemini(samples: Float32Array, apiKey: string): Prom
       },
     ],
     temperature: 0,
-    maxOutputTokens: 180,
-    timeoutMs: 10000,
+    maxOutputTokens: 120,
+    timeoutMs: 4200,
   });
 
   if ('error' in res) {
-    if (res.status === 429) {
-      geminiAudioCooldownUntil = Date.now() + 180_000;
+    if (res.status === 429 || res.status === 503 || res.status === 504) {
+      geminiAudioCooldownUntil = Date.now() + 120_000;
     }
     return null;
   }
@@ -179,7 +179,8 @@ export async function POST(req: NextRequest) {
     const hallucinationSet = sttMode === 'command' ? NOISE_ONLY : WAKE_HALLUCINATIONS;
     const { apiKey: geminiKey } = await getGeminiApiKey();
 
-    if (geminiKey) {
+    // Use ultra-fast local Whisper for wake detection (<300ms); use Gemini Audio for rich command/Tamil transcription
+    if (sttMode === 'command' && geminiKey) {
       const geminiTranscript = await transcribeWithGemini(samples, geminiKey);
       if (geminiTranscript !== null) {
         const cleanGemini = geminiTranscript.replace(/\[[^\]]*\]|\([^)]*\)/g, '').trim();

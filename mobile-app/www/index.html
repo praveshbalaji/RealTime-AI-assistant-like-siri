@@ -54,42 +54,53 @@
 
     /* Pure Floating Pet Stage (no circle frame — only Minnie + floating cloud bubble) */
     .stage {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 6px 16px 4px; flex-shrink: 0; position: relative;
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 10px 18px 8px; position: relative; min-height: 0;
     }
+    .stage.compact { flex: 0 0 auto; padding: 6px 16px 4px; }
     .cloud-bubble {
-      display: none; max-width: 90%; margin-bottom: 4px; padding: 9px 14px;
+      display: none; max-width: 90%; margin-bottom: 10px; padding: 11px 16px;
       border-radius: 22px; background: rgba(15, 23, 42, 0.94);
       border: 1px solid rgba(103, 232, 249, 0.45);
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
       text-align: center;
     }
-    .cloud-text { font-size: 13px; line-height: 1.35; color: #f8fafc; margin: 0; }
+    .cloud-text { font-size: 13.5px; line-height: 1.4; color: #f8fafc; margin: 0; }
     .cloud-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
     .cloud-act-btn {
       border: 1px solid rgba(34,211,238,0.55); background: rgba(34,211,238,0.2);
       color: #cffafe; border-radius: 999px; padding: 4px 11px; font-size: 11px; cursor: pointer;
     }
     .avatar-wrap {
-      position: relative; width: 176px; height: 176px; display: flex; align-items: flex-end; justify-content: center;
+      position: relative; width: 210px; height: 210px; display: flex; align-items: flex-end; justify-content: center;
       cursor: pointer; user-select: none;
     }
+    .stage.compact .avatar-wrap { width: 152px; height: 152px; }
     .pet-shadow {
       position: absolute; bottom: 4px; width: 64%; height: 12px; border-radius: 999px;
       background: rgba(0,0,0,0.5); filter: blur(8px); pointer-events: none;
     }
     .pet-img {
-      position: relative; width: 172px; height: 172px; object-fit: contain; object-position: bottom center;
-      filter: drop-shadow(0 10px 16px rgba(0,0,0,0.55));
+      position: relative; width: 204px; height: 204px; object-fit: contain; object-position: bottom center;
+      filter: drop-shadow(0 12px 20px rgba(0,0,0,0.6));
       animation: float 3.2s ease-in-out infinite;
     }
-    .avatar-wrap.listening .pet-img {
+    .stage.compact .pet-img { width: 148px; height: 148px; }
+    .avatar-wrap.listening .pet-img, .avatar-wrap.tilt_head .pet-img {
       filter: drop-shadow(0 8px 18px rgba(245,158,11,0.55));
       animation: tiltBob 2.1s ease-in-out infinite;
     }
+    .avatar-wrap.wave .pet-img {
+      filter: drop-shadow(0 10px 22px rgba(34,211,238,0.6));
+      animation: waveHi 0.85s ease-in-out infinite;
+    }
+    .avatar-wrap.tail_wag .pet-img {
+      filter: drop-shadow(0 10px 20px rgba(52,211,153,0.55));
+      animation: tailWag 0.42s ease-in-out infinite;
+    }
     .avatar-wrap.speaking .pet-img, .avatar-wrap.bark_soft .pet-img {
       filter: drop-shadow(0 8px 18px rgba(34,211,238,0.55));
-      animation: speakPulse .48s ease-in-out infinite;
+      animation: speakPulse .34s ease-in-out infinite;
     }
     .avatar-wrap.bark_loud .pet-img {
       filter: drop-shadow(0 8px 22px rgba(251,113,133,0.7));
@@ -97,8 +108,10 @@
     }
     .avatar-wrap.walk .pet-img { animation: walkWaddle 1.2s ease-in-out infinite; }
     @keyframes float { 0%,100%{ transform: translateY(0px); } 50%{ transform: translateY(-4px); } }
-    @keyframes tiltBob { 0%,100%{ transform: translateY(0px) rotate(0deg); } 50%{ transform: translateY(-3px) rotate(-3deg); } }
-    @keyframes speakPulse { 0%,100%{ transform: translateY(0) scale(1); } 50%{ transform: translateY(-4px) scale(1.03); } }
+    @keyframes tiltBob { 0%,100%{ transform: translateY(0px) rotate(0deg); } 50%{ transform: translateY(-3px) rotate(-3.5deg); } }
+    @keyframes waveHi { 0%,100%{ transform: translateY(0px) rotate(0deg) scale(1); } 25%{ transform: translateY(-7px) rotate(-5deg) scale(1.04); } 65%{ transform: translateY(-4px) rotate(4deg) scale(1.03); } }
+    @keyframes tailWag { 0%,100%{ transform: translateY(0px) rotate(-4deg) scale(1.02); } 50%{ transform: translateY(-5px) rotate(4deg) scale(1.03); } }
+    @keyframes speakPulse { 0%,100%{ transform: translateY(0) scale(1); } 50%{ transform: translateY(-4px) scale(1.035); } }
     @keyframes barkJump { 0%,100%{ transform: translateY(0) scale(1); } 50%{ transform: translateY(-8px) scale(1.06); } }
     @keyframes walkWaddle { 0%,100%{ transform: translateX(-6px) rotate(-2deg); } 50%{ transform: translateX(6px) rotate(2deg); } }
 
@@ -197,20 +210,21 @@
         <button type="button" class="pill-btn active" id="realtimeBtn" title="Continuous realtime voice conversation">
           <span>●</span><span id="realtimeLabel">REALTIME</span>
         </button>
+        <button type="button" class="icon-btn" id="chatToggleBtn" title="Show/hide chat log">💬</button>
         <button type="button" class="icon-btn" id="muteBtn" title="Voice reply">🔊</button>
         <button type="button" class="icon-btn" id="clearBtn" title="Clear chat">🗑</button>
         <button type="button" class="icon-btn" id="settingsBtn" title="Settings">⚙</button>
       </div>
     </header>
 
-    <section class="stage">
+    <section class="stage" id="stageSection">
       <div class="cloud-bubble" id="cloudBubble">
         <p class="cloud-text" id="cloudText"></p>
         <div class="cloud-actions" id="cloudActions"></div>
       </div>
-      <div class="avatar-wrap idle" id="avatarWrap" role="button" aria-label="Tap Minnie to talk">
+      <div class="avatar-wrap wave" id="avatarWrap" role="button" aria-label="Tap Minnie to talk">
         <div class="pet-shadow"></div>
-        <img class="pet-img" id="petImg" src="./minnie-pet-idle.png" alt="Minnie" />
+        <img class="pet-img" id="petImg" src="./minnie-pet-wave.png" alt="Minnie" />
       </div>
       <div class="status-row">
         <span class="status-text" id="statusText">TAP MINNIE TO TALK</span>
@@ -219,7 +233,7 @@
       <div class="live-caption" id="liveCaption"></div>
     </section>
 
-    <main class="chat" id="chatLog">
+    <main class="chat" id="chatLog" style="display:none;">
       <div class="bubble assistant">Hi PB, I'm right here with you. Tap me or speak whenever you need anything.</div>
     </main>
 
@@ -255,7 +269,8 @@
   <script>
     (function () {
       const DEFAULT_KEY = '';
-      const GEMINI_MODELS = ['gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest'];
+      const GEMINI_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.1-flash-lite-preview', 'gemini-flash-latest', 'gemini-3.5-flash'];
+      const modelCooldownUntil = {};
 
       const STORAGE_KEY = 'minnie_api_key_v1';
       const PC_URL_KEY = 'minnie_pc_url_v1';
@@ -283,6 +298,8 @@
       const realtimeBtn = document.getElementById('realtimeBtn');
       const realtimeLabel = document.getElementById('realtimeLabel');
       const muteBtn = document.getElementById('muteBtn');
+      const chatToggleBtn = document.getElementById('chatToggleBtn');
+      const stageSection = document.getElementById('stageSection');
       const clearBtn = document.getElementById('clearBtn');
       const settingsBtn = document.getElementById('settingsBtn');
       const settingsModal = document.getElementById('settingsModal');
@@ -342,7 +359,9 @@
           barkInterval = setInterval(() => {
             open = !open;
             petImg.src = open ? './minnie-pet-bark.png' : './minnie-pet-idle.png';
-          }, 210);
+          }, 135);
+        } else if (pose === 'wave') {
+          petImg.src = './minnie-pet-wave.png';
         } else if (pose === 'listening' || pose === 'thinking' || pose === 'tilt_head') {
           petImg.src = './minnie-pet-tilt.png';
         } else {
@@ -399,7 +418,9 @@
 
       function setState(next) {
         currentState = next;
-        if (next !== 'idle') activeAnim = next;
+        if (next === 'listening') activeAnim = 'wave';
+        else if (next === 'thinking') activeAnim = 'tilt_head';
+        else if (next === 'speaking') activeAnim = 'speaking';
         else activeAnim = 'idle';
         updatePetVisual(activeAnim);
         micBtn.className = 'mic-btn' + (next === 'listening' ? ' active' : '');
@@ -455,6 +476,10 @@
           div.appendChild(cp);
         }
 
+        if (extra && (extra.svg || extra.code)) {
+          chatLog.style.display = 'flex';
+          if (stageSection) stageSection.classList.add('compact');
+        }
         chatLog.appendChild(div);
         chatLog.scrollTop = chatLog.scrollHeight;
       }
@@ -499,7 +524,7 @@
           let s = 0;
           for (let k = 0; k < td.length; k++) s += td[k] * td[k];
           const rms = Math.sqrt(s / td.length);
-          petImg.src = rms > 0.018 ? './minnie-pet-bark.png' : './minnie-pet-idle.png';
+          petImg.src = rms > 0.012 ? './minnie-pet-bark.png' : './minnie-pet-idle.png';
           rafId = requestAnimationFrame(pumpMouth);
         };
         window.__minnieStopAudio = () => {
@@ -522,7 +547,19 @@
       let geminiTtsCoolUntil = 0;
 
       async function speakWithGoogleOrNative(clean) {
-        // 1. Primary: Google Gemini Tamil little girl baby voice (skip briefly if 429 cooldown)
+        // 1. Primary (fast <250ms, zero Gemini quota): Google Tamil female MP3 with child pitch lift
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 3000);
+          const taRes = await fetch('https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=ta&q=' + encodeURIComponent(clean.slice(0, 180)), { signal: ctrl.signal });
+          clearTimeout(t);
+          if (taRes.ok) {
+            const arr = await taRes.arrayBuffer();
+            if (arr && arr.byteLength > 128 && await playAudioBytes(new Uint8Array(arr), 1.22)) return;
+          }
+        } catch (e) {}
+
+        // 2. Fallback: Google Gemini Tamil little girl baby voice (skip briefly if 429 cooldown)
         if (Date.now() >= geminiTtsCoolUntil) {
           const framedTts =
             '#### SAMPLE CONTEXT\n' +
@@ -531,6 +568,8 @@
             clean.slice(0, 600);
           for (const ttsModel of ['gemini-2.5-flash-preview-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts']) {
             try {
+              const ctrl = new AbortController();
+              const t = setTimeout(() => ctrl.abort(), 4500);
               const res = await fetch(
                 'https://generativelanguage.googleapis.com/v1beta/models/' + ttsModel + ':generateContent',
                 {
@@ -543,8 +582,10 @@
                       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Leda' } } },
                     },
                   }),
+                  signal: ctrl.signal,
                 }
               );
+              clearTimeout(t);
               if (res.status === 429) { geminiTtsCoolUntil = Date.now() + 180000; break; }
               if (!res.ok) continue;
               const j = await res.json();
@@ -581,16 +622,7 @@
           }
         }
 
-        // 2. Fallback: Free Google Tamil female voice with child-pitch lift
-        try {
-          const taRes = await fetch('https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=ta&q=' + encodeURIComponent(clean.slice(0, 180)));
-          if (taRes.ok) {
-            const arr = await taRes.arrayBuffer();
-            if (arr && arr.byteLength > 128 && await playAudioBytes(new Uint8Array(arr), 1.22)) return;
-          }
-        } catch (e) {}
-
-        // 2. Fallback: Native Android / iOS / Web TTS with soft high female pitch
+        // 3. Fallback: Native Android / iOS / Web TTS with soft high female pitch
         if (hasAndroid() && typeof window.MinnieNative.speak === 'function') {
           window.MinnieNative.speak(clean);
           return;
@@ -706,8 +738,14 @@
         }));
         contents.push({ role: 'user', parts: [{ text: userText }] });
 
-        for (const model of GEMINI_MODELS) {
+        const now = Date.now();
+        const activeModels = GEMINI_MODELS.filter((m) => now >= (modelCooldownUntil[m] || 0));
+        const chain = activeModels.length ? activeModels : GEMINI_MODELS;
+
+        for (const model of chain) {
           try {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 6500);
             const res = await fetch(
               'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
               {
@@ -719,11 +757,18 @@
                 body: JSON.stringify({
                   systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
                   contents: contents,
-                  generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
+                  generationConfig: { temperature: 0.35, maxOutputTokens: 320 },
                 }),
+                signal: ctrl.signal,
               }
             );
-            if (!res.ok) continue;
+            clearTimeout(t);
+            if (!res.ok) {
+              if (res.status === 429 || res.status === 404 || res.status === 503) {
+                modelCooldownUntil[model] = Date.now() + 120000;
+              }
+              continue;
+            }
             const json = await res.json();
             const text = (json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts || [])
               .map((p) => p.text || '')
@@ -767,12 +812,13 @@
           realtimeLabel.textContent = 'TAP';
           addBubble('user', clean);
           const bye = "Anytime, PB! Tap me whenever you need me.";
-          showCloudBubble({ cloud_text: bye, animation: 'sit', sound: 'none' });
+          showCloudBubble({ cloud_text: bye, animation: 'wave', sound: 'none' });
           addBubble('assistant', bye);
           speakText(bye);
           return;
         }
         addBubble('user', clean);
+        showCloudBubble({ cloud_text: '“' + clean + '” · Thinking…', animation: 'tilt_head', sound: 'none' });
         history.push({ role: 'user', content: clean });
         setState('thinking');
 
@@ -868,7 +914,7 @@
           } catch (e) {}
         }
 
-        let bubbleCfg = { cloud_text: reply };
+        let bubbleCfg = { cloud_text: reply, animation: 'tail_wag' };
         if (reply.trim().startsWith('{')) {
           try {
             const j = JSON.parse(reply.trim());
@@ -1011,6 +1057,14 @@
         muteBtn.textContent = muted ? '🔇' : '🔊';
         if (muted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
       });
+
+      if (chatToggleBtn) {
+        chatToggleBtn.addEventListener('click', function () {
+          const showing = chatLog.style.display === 'flex';
+          chatLog.style.display = showing ? 'none' : 'flex';
+          if (stageSection) stageSection.classList.toggle('compact', !showing);
+        });
+      }
 
       clearBtn.addEventListener('click', function () {
         history = [];

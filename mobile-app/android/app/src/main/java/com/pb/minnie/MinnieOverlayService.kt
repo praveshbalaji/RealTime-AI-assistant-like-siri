@@ -1,6 +1,8 @@
 package com.pb.minnie
 
 import android.Manifest
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -37,6 +39,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -94,15 +97,37 @@ class MinnieOverlayService : Service(), TextToSpeech.OnInitListener {
     private var wm: WindowManager? = null
     private var wmParams: WindowManager.LayoutParams? = null
     private var overlayRoot: LinearLayout? = null
-    private var siriCard: LinearLayout? = null
-    private var statusBadge: TextView? = null
-    private var transcriptView: TextView? = null
-    private var replyView: TextView? = null
+    private var cloudBubbleTv: TextView? = null
     private var petView: ImageView? = null
+    private var petAnimator: ObjectAnimator? = null
+    private var lipSyncActive = false
+    private var lipMouthOpen = false
 
     private var idleBmp: Bitmap? = null
     private var barkBmp: Bitmap? = null
     private var tiltBmp: Bitmap? = null
+    private var waveBmp: Bitmap? = null
+
+    private val lipSyncRunnable = object : Runnable {
+        override fun run() {
+            if (!lipSyncActive || !isSpeaking) {
+                lipMouthOpen = false
+                petView?.setImageBitmap(idleBmp)
+                return
+            }
+            lipMouthOpen = !lipMouthOpen
+            petView?.setImageBitmap(if (lipMouthOpen) (barkBmp ?: idleBmp) else idleBmp)
+            petView?.scaleY = if (lipMouthOpen) 1.04f else 1.0f
+            mainHandler.postDelayed(this, 120L)
+        }
+    }
+
+    private val hideBubbleRunnable = Runnable {
+        if (!inConversation && !isSpeaking && !isThinking && !isMicActive) {
+            cloudBubbleTv?.visibility = View.GONE
+            applyPetMotion("idle")
+        }
+    }
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -256,6 +281,50 @@ class MinnieOverlayService : Service(), TextToSpeech.OnInitListener {
         idleBmp = loadAsset("minnie-pet-idle.png")
         barkBmp = loadAsset("minnie-pet-bark.png")
         tiltBmp = loadAsset("minnie-pet-tilt.png")
+        waveBmp = loadAsset("minnie-pet-wave.png")
+    }
+
+    private fun startLipSync() {
+        mainHandler.removeCallbacks(lipSyncRunnable)
+        lipSyncActive = true
+        lipMouthOpen = true
+        mainHandler.post(lipSyncRunnable)
+    }
+
+    private fun stopLipSync() {
+        lipSyncActive = false
+        mainHandler.removeCallbacks(lipSyncRunnable)
+        mainHandler.post {
+            petView?.scaleY = 1.0f
+            petView?.setImageBitmap(idleBmp)
+        }
+    }
+
+    private fun applyPetMotion(pose: String) {
+        val pv = petView ?: return
+        petAnimator?.cancel()
+        pv.rotation = 0f
+        pv.translationY = 0f
+        when (pose) {
+            "wave" -> {
+                petAnimator = ObjectAnimator.ofFloat(pv, "rotation", 0f, -7f, 6f, -5f, 0f).apply {
+                    duration = 720L
+                    repeatCount = 2
+                    start()
+                }
+            }
+            "tail_wag" -> {
+                petAnimator = ObjectAnimator.ofFloat(pv, "rotation", -5f, 5f).apply {
+                    duration = 210L
+                    repeatMode = ValueAnimator.REVERSE
+                    repeatCount = ValueAnimator.INFINITE
+                    start()
+                }
+            }
+            "tilt" -> {
+                pv.rotation = -4f
+            }
+        }
     }
 
     private fun dp(v: Int): Int =
@@ -299,117 +368,55 @@ class MinnieOverlayService : Service(), TextToSpeech.OnInitListener {
             setBackgroundColor(Color.TRANSPARENT)
         }
 
-        // Exact Siri-like glass floating card (hidden when idle, pops cleanly on summon, movable via drag)
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            minimumWidth = dp(255)
+        // Pure Minnie UI: ONLY floating compact cloud speech bubble + Minnie pug sprite + tiny close X
+        val cloudTv = TextView(this).apply {
+            text = ""
+            setTextColor(Color.parseColor("#F8FAFC"))
+            textSize = 12f
+            gravity = Gravity.CENTER
+            maxWidth = dp(235)
+            setPadding(dp(13), dp(8), dp(13), dp(8))
             background = GradientDrawable().apply {
-                setColor(Color.argb(240, 7, 15, 29))
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.argb(175, 34, 211, 238))
+                setColor(Color.argb(235, 8, 17, 32))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.argb(175, 103, 232, 249))
             }
             visibility = View.GONE
         }
-
-        val headerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        val titleTv = TextView(this).apply {
-            text = "MINNIE"
-            setTextColor(Color.parseColor("#67E8F9"))
-            textSize = 11f
-            typeface = Typeface.MONOSPACE
-            setTypeface(typeface, Typeface.BOLD)
-            letterSpacing = 0.14f
-        }
-
-        val badge = TextView(this).apply {
-            text = "LISTENING"
-            setTextColor(Color.parseColor("#FDE68A"))
-            textSize = 9.5f
-            typeface = Typeface.MONOSPACE
-            setPadding(dp(7), dp(2), dp(7), dp(2))
-            background = GradientDrawable().apply {
-                setColor(Color.argb(60, 245, 158, 11))
-                cornerRadius = dp(8).toFloat()
-            }
-        }
-        val badgeLp = LinearLayout.LayoutParams(
+        val cloudLp = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { marginStart = dp(8); weight = 1f }
+        ).apply { bottomMargin = dp(4) }
 
-        val closeBtn = TextView(this).apply {
-            text = "✕"
-            setTextColor(Color.parseColor("#CBD5E1"))
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(2), dp(8), dp(2))
-            background = GradientDrawable().apply {
-                setColor(Color.argb(90, 30, 41, 59))
-                cornerRadius = dp(12).toFloat()
-            }
-            setOnClickListener { closeUiOnly() }
-        }
-
-        headerRow.addView(titleTv)
-        headerRow.addView(badge, badgeLp)
-        headerRow.addView(closeBtn)
-
-        val transTv = TextView(this).apply {
-            text = "Say a command for PB…"
-            setTextColor(Color.parseColor("#FDE68A"))
-            textSize = 12f
-            setPadding(0, dp(8), 0, dp(2))
-            maxWidth = dp(245)
-        }
-
-        val replyTv = TextView(this).apply {
-            text = ""
-            setTextColor(Color.parseColor("#E2E8F0"))
-            textSize = 12.5f
-            setPadding(0, dp(4), 0, dp(4))
-            maxWidth = dp(245)
-            visibility = View.GONE
-        }
-
-        val footerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END
-            setPadding(0, dp(6), 0, 0)
-        }
-
-        val micPill = TextView(this).apply {
-            text = "🎙 Speak"
-            setTextColor(Color.parseColor("#A5F3FC"))
-            textSize = 11f
-            setPadding(dp(12), dp(5), dp(12), dp(5))
-            background = GradientDrawable().apply {
-                setColor(Color.argb(55, 6, 182, 212))
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.argb(140, 34, 211, 238))
-            }
-            setOnClickListener { summonSiriUiAndListen() }
-        }
-        footerRow.addView(micPill)
-
-        card.addView(headerRow)
-        card.addView(transTv)
-        card.addView(replyTv)
-        card.addView(footerRow)
-
+        val petFrame = FrameLayout(this)
         val pet = ImageView(this).apply {
             setImageBitmap(idleBmp)
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.TRANSPARENT)
         }
-        val petLp = LinearLayout.LayoutParams(dp(88), dp(88)).apply { topMargin = dp(6) }
+        val petLp = FrameLayout.LayoutParams(dp(96), dp(96))
 
-        root.addView(card)
-        root.addView(pet, petLp)
+        val closeBtn = TextView(this).apply {
+            text = "✕"
+            setTextColor(Color.parseColor("#E2E8F0"))
+            textSize = 10.5f
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.argb(190, 15, 23, 42))
+                shape = GradientDrawable.OVAL
+                setStroke(dp(1), Color.argb(120, 148, 163, 184))
+            }
+            setOnClickListener { closeUiOnly() }
+        }
+        val closeLp = FrameLayout.LayoutParams(dp(22), dp(22)).apply {
+            gravity = Gravity.TOP or Gravity.END
+        }
+
+        petFrame.addView(pet, petLp)
+        petFrame.addView(closeBtn, closeLp)
+
+        root.addView(cloudTv, cloudLp)
+        root.addView(petFrame)
 
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -427,21 +434,17 @@ class MinnieOverlayService : Service(), TextToSpeech.OnInitListener {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             val dm = resources.displayMetrics
-            x = dm.widthPixels - dp(290)
+            x = dm.widthPixels - dp(255)
             y = (dm.heightPixels * 0.45f).toInt()
         }
 
-        // Make both the Siri card AND Minnie pug sprite smoothly draggable anywhere on screen
-        attachDragListener(card, null)
+        attachDragListener(cloudTv) { summonSiriUiAndListen() }
         attachDragListener(pet) { summonSiriUiAndListen() }
 
         wmParams = params
         wm?.addView(root, params)
         overlayRoot = root
-        siriCard = card
-        statusBadge = badge
-        transcriptView = transTv
-        replyView = replyTv
+        cloudBubbleTv = cloudTv
         petView = pet
         refreshOverlayVisibility()
     }
@@ -451,26 +454,36 @@ class MinnieOverlayService : Service(), TextToSpeech.OnInitListener {
             val root = overlayRoot ?: return@post
             val showFloating = isFloatPetEnabled(this)
             root.visibility = if (uiExpanded || showFloating) View.VISIBLE else View.GONE
-            siriCard?.visibility = if (uiExpanded) View.VISIBLE else View.GONE
         }
     }
 
     private fun updateSiriUi(status: String, transcript: String? = null, reply: String? = null, pose: String = "idle") {
         mainHandler.post {
-            petView?.setImageBitmap(when (pose) {
-                "bark" -> barkBmp ?: idleBmp
-                "tilt" -> tiltBmp ?: idleBmp
-                else -> idleBmp
-            })
-            statusBadge?.text = status
-            if (transcript != null) transcriptView?.text = transcript
-            if (reply != null) {
-                if (reply.isBlank()) {
-                    replyView?.visibility = View.GONE
-                } else {
-                    replyView?.text = reply
-                    replyView?.visibility = View.VISIBLE
+            mainHandler.removeCallbacks(hideBubbleRunnable)
+            if (!lipSyncActive) {
+                petView?.setImageBitmap(when (pose) {
+                    "bark" -> barkBmp ?: idleBmp
+                    "wave" -> waveBmp ?: idleBmp
+                    "tilt" -> tiltBmp ?: idleBmp
+                    else -> idleBmp
+                })
+            }
+            applyPetMotion(pose)
+            val bubbleText = when {
+                !reply.isNullOrBlank() -> reply
+                !transcript.isNullOrBlank() -> transcript
+                status == "LISTENING" -> "Listening…"
+                status == "THINKING" -> "Thinking…"
+                else -> ""
+            }
+            if (bubbleText.isNotEmpty()) {
+                cloudBubbleTv?.text = bubbleText
+                cloudBubbleTv?.visibility = View.VISIBLE
+                if (status == "STANDBY" && !inConversation) {
+                    mainHandler.postDelayed(hideBubbleRunnable, 4600L)
                 }
+            } else if (status == "STANDBY" && !inConversation) {
+                cloudBubbleTv?.visibility = View.GONE
             }
             refreshOverlayVisibility()
         }
@@ -480,6 +493,7 @@ class MinnieOverlayService : Service(), TextToSpeech.OnInitListener {
         isMicActive = false
         isSpeaking = false
         isThinking = false
+        stopLipSync()
         mainHandler.post {
             try { speechRecognizer?.stopListening() } catch (_: Throwable) {}
             try { speechRecognizer?.cancel() } catch (_: Throwable) {}
@@ -492,13 +506,15 @@ class MinnieOverlayService : Service(), TextToSpeech.OnInitListener {
         try { tts?.stop() } catch (_: Throwable) {}
     }
 
-    /** Closes ONLY the floating Siri UI & shuts off active mic immediately (leaves Minnie ready in background). */
+    /** Closes ONLY the floating Minnie UI & shuts off active mic immediately (leaves Minnie ready in background). */
     private fun closeUiOnly() {
         inConversation = false
         uiExpanded = false
         stopActiveSpeechAndMic()
         mainHandler.post {
-            siriCard?.visibility = View.GONE
+            mainHandler.removeCallbacks(hideBubbleRunnable)
+            cloudBubbleTv?.visibility = View.GONE
+            applyPetMotion("idle")
             petView?.setImageBitmap(idleBmp)
             overlayRoot?.visibility = View.GONE
         }
@@ -509,7 +525,7 @@ class MinnieOverlayService : Service(), TextToSpeech.OnInitListener {
         inConversation = true
         uiExpanded = true
         stopActiveSpeechAndMic()
-        updateSiriUi("LISTENING", "Listening to PB…", "", "tilt")
+        updateSiriUi("LISTENING", "Hi PB! Listening…", "", "wave")
         startOneShotCommandRecognition()
     }
 
@@ -527,7 +543,7 @@ class MinnieOverlayService : Service(), TextToSpeech.OnInitListener {
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
                 setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {
-                        updateSiriUi("LISTENING", "Listening to PB…", null, "tilt")
+                        updateSiriUi("LISTENING", "Hi PB! Listening…", null, "wave")
                     }
                     override fun onBeginningOfSpeech() {}
                     override fun onRmsChanged(rmsdB: Float) {}
@@ -671,12 +687,12 @@ class MinnieOverlayService : Service(), TextToSpeech.OnInitListener {
         }
         val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
         val key = MinnieActions.getApiKey(this)
-        for (m in listOf("gemini-3.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite")) {
+        for (m in listOf("gemini-3.1-flash-lite", "gemini-3.1-flash-lite-preview", "gemini-flash-latest")) {
             var conn: HttpURLConnection? = null
             try {
                 val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent")
                 conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"; connectTimeout = 5000; readTimeout = 6000; doOutput = true
+                    requestMethod = "POST"; connectTimeout = 3500; readTimeout = 4500; doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                     setRequestProperty("X-goog-api-key", key)
                 }
@@ -706,6 +722,7 @@ class MinnieOverlayService : Service(), TextToSpeech.OnInitListener {
 
         if (goodbyeRegex.matches(heard)) {
             inConversation = false
+            updateSiriUi("STANDBY", null, "Anytime, PB!", "wave")
             speakResponse("Anytime, PB!") {
                 closeUiOnly()
                 if (isWakeEnabled(this)) startQuietWakeMonitor()
@@ -717,6 +734,7 @@ class MinnieOverlayService : Service(), TextToSpeech.OnInitListener {
         val cmdText = if (wmMatch != null) wmMatch.groupValues[1].trim() else heard
 
         if (cmdText.isEmpty()) {
+            updateSiriUi("SPEAKING", null, "Yes PB, listening!", "wave")
             speakResponse("Yes PB, listening!")
             return
         }
@@ -759,15 +777,16 @@ class MinnieOverlayService : Service(), TextToSpeech.OnInitListener {
         onSpeechCompleteCallback = onDone
         if (text.isEmpty()) { onSpeechEnded(); return }
         isSpeaking = true
-        updateSiriUi("SPEAKING", null, text, "bark")
+        updateSiriUi("SPEAKING", null, text, "tail_wag")
+        startLipSync()
 
         bgExecutor.execute {
             try {
                 val u = URL("https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=ta&q=${URLEncoder.encode(text.take(180), "UTF-8")}")
                 val conn = (u.openConnection() as HttpURLConnection).apply {
                     setRequestProperty("User-Agent", "Mozilla/5.0")
-                    connectTimeout = 5000
-                    readTimeout = 7000
+                    connectTimeout = 2400
+                    readTimeout = 3400
                 }
                 if (conn.responseCode == 200) {
                     val bytes = conn.inputStream.use { it.readBytes() }
@@ -821,15 +840,16 @@ class MinnieOverlayService : Service(), TextToSpeech.OnInitListener {
 
     private fun onSpeechEnded() {
         isSpeaking = false
+        stopLipSync()
         val cb = onSpeechCompleteCallback
         onSpeechCompleteCallback = null
         if (cb != null) {
             cb.invoke()
             return
         }
-        updateSiriUi(if (inConversation) "LISTENING" else "STANDBY", null, null, if (inConversation) "tilt" else "idle")
+        updateSiriUi(if (inConversation) "LISTENING" else "STANDBY", null, null, if (inConversation) "tail_wag" else "idle")
         if (!activeDestroying && inConversation) {
-            mainHandler.postDelayed({ startOneShotCommandRecognition() }, 420L)
+            mainHandler.postDelayed({ startOneShotCommandRecognition() }, 360L)
         }
     }
 }

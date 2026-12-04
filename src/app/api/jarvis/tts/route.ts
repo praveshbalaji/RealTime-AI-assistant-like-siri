@@ -99,13 +99,28 @@ export async function POST(req: NextRequest) {
 
   const clipped = text.slice(0, 500);
 
-  // 1. Try Gemini Native TTS (skipped briefly if 429 quota cooldown is active)
+  // 1. Primary Fast Path (~180ms, zero quota limits): Google Tamil Female Voice pitched to Tamil baby girl
+  const taMp3 = await synthesizeTamilGoogleTts(clipped);
+  if (taMp3) {
+    return new NextResponse(new Uint8Array(taMp3), {
+      status: 200,
+      headers: {
+        'Content-Type': 'audio/mpeg',
+        'Cache-Control': 'no-store',
+        'X-Minnie-TTS-Model': 'google-tamil-girl',
+        'X-Minnie-Pitch-Rate': '1.22',
+      },
+    });
+  }
+
+  // 2. Secondary: Gemini Native TTS (when Google Translate TTS unreachable)
   const { apiKey } = await getGeminiApiKey();
   if (apiKey && Date.now() >= geminiTtsCooldownUntil) {
     const result = await callGeminiTts({
       apiKey,
       text: clipped,
       voiceName: body.voiceName || 'Leda',
+      timeoutMs: 4500,
     });
     if (!('error' in result)) {
       return new NextResponse(new Uint8Array(result.audio), {
@@ -121,20 +136,6 @@ export async function POST(req: NextRequest) {
     if (result.status === 429) {
       geminiTtsCooldownUntil = Date.now() + 180_000;
     }
-  }
-
-  // 2. Unlimited Free Google Tamil Female TTS (mp3, pitched to cute Tamil baby girl in WebAudio)
-  const taMp3 = await synthesizeTamilGoogleTts(clipped);
-  if (taMp3) {
-    return new NextResponse(new Uint8Array(taMp3), {
-      status: 200,
-      headers: {
-        'Content-Type': 'audio/mpeg',
-        'Cache-Control': 'no-store',
-        'X-Minnie-TTS-Model': 'google-tamil-girl',
-        'X-Minnie-Pitch-Rate': '1.22',
-      },
-    });
   }
 
   // 3. Guaranteed Offline Windows SAPI Female WAV fallback

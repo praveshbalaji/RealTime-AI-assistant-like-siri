@@ -171,7 +171,9 @@ export default function OverlayBotPage() {
             awaitingUntilRef.current = Date.now() + 120000;
             setAwaitingCommand(true);
             setStateRef.current('listening');
-            setLiveTranscript('Listening… (say "Thank you" when done)');
+            setPetAnim('tail_wag');
+            setLiveTranscript('Listening…');
+            setCloudBubble({ cloud_text: 'Listening…', animation: 'tail_wag', sound: 'none' });
           }
         }, 920);
         return () => clearTimeout(timer);
@@ -186,7 +188,12 @@ export default function OverlayBotPage() {
       setStateRef.current('thinking');
       void sendRef.current(t, { voice: !mutedRef.current });
     },
-    onStateChange: (listening) => setStateRef.current(listening ? 'listening' : 'idle'),
+    onStateChange: (listening) => {
+      setStateRef.current(listening ? 'listening' : 'idle');
+      if (!listening) {
+        setLiveTranscript((prev) => (prev === 'Transcribing voice...' ? '' : prev));
+      }
+    },
   });
 
   const startListeningRef = useRef<() => void>(() => {});
@@ -197,6 +204,7 @@ export default function OverlayBotPage() {
     }
     if (stt.listening) {
       stt.stop();
+      setPetAnim('idle');
       return;
     }
     inConversationRef.current = true;
@@ -204,7 +212,11 @@ export default function OverlayBotPage() {
     tts.cancel();
     playSiriChime();
     setLiveTranscript('');
-    setExpanded(true);
+    setPetAnim('wave');
+    setCloudBubble({ cloud_text: 'Hi PB! Listening…', animation: 'wave', sound: 'none' });
+    setTimeout(() => {
+      setPetAnim((prev) => (prev === 'wave' ? 'tail_wag' : prev));
+    }, 1800);
     stt.start();
   }, [stt, tts]);
   startListeningRef.current = startListening;
@@ -390,9 +402,12 @@ export default function OverlayBotPage() {
         inConversationRef.current = true;
         window.jarvisDesktop?.showOverlay?.();
         setAwaitingCommand(true);
-        setExpanded(true);
-        setCloudBubble({ cloud_text: 'Yes PB, I am listening!', animation: 'tilt_head', sound: 'none' });
-        setLiveTranscript('Listening… (say "Thank you" when done)');
+        setPetAnim('wave');
+        setCloudBubble({ cloud_text: 'Hi PB! Listening…', animation: 'wave', sound: 'none' });
+        setLiveTranscript('Listening…');
+        setTimeout(() => {
+          setPetAnim((prev) => (prev === 'wave' ? 'tail_wag' : prev));
+        }, 1800);
         scheduleAwaitTimeout(120000);
         if (!mutedRef.current && ttsRef.current.supported) {
           setStateRef.current('speaking');
@@ -400,6 +415,7 @@ export default function OverlayBotPage() {
             onEnd: () => {
               cooldownUntilRef.current = Date.now() + 900;
               setStateRef.current('listening');
+              setPetAnim('tail_wag');
             },
           });
         } else {
@@ -416,8 +432,12 @@ export default function OverlayBotPage() {
         setAwaitingCommand(false);
         setLiveTranscript('');
         setExpanded(false);
-        setCloudBubble({ cloud_text: "Anytime, PB! Say 'Minnie' whenever you need me.", animation: 'sit', sound: 'none' });
-        setTimeout(() => setCloudBubble(null), 3200);
+        setPetAnim('wave');
+        setCloudBubble({ cloud_text: "Anytime, PB! Say 'Minnie' whenever you need me.", animation: 'wave', sound: 'none' });
+        setTimeout(() => {
+          setCloudBubble(null);
+          setPetAnim('idle');
+        }, 3000);
         if (!mutedRef.current && ttsRef.current.supported) {
           setStateRef.current('speaking');
           ttsRef.current.speak("Anytime, PB!", {
@@ -454,7 +474,6 @@ export default function OverlayBotPage() {
           const cmd = stripRepeatedWakePrefix(clean);
           inConversationRef.current = true;
           window.jarvisDesktop?.showOverlay?.();
-          setExpanded(true);
           if (cmd && cmd.length >= 2) {
             if (GOODBYE_REGEX.test(cmd)) {
               endConversation();
@@ -466,6 +485,8 @@ export default function OverlayBotPage() {
             setAwaitingCommand(false);
             playSiriChime();
             setLiveTranscript(cmd);
+            setPetAnim('tilt_head');
+            setCloudBubble({ cloud_text: `“${cmd}”`, animation: 'tilt_head', sound: 'none' });
             setStateRef.current('thinking');
             dispatchCommand(cmd, !mutedRef.current);
           } else if (!isAwaiting) {
@@ -481,8 +502,9 @@ export default function OverlayBotPage() {
           if (awaitTimer) clearTimeout(awaitTimer);
           pendingQueue.length = 0;
           setAwaitingCommand(false);
-          setExpanded(true);
           setLiveTranscript(clean);
+          setPetAnim('tilt_head');
+          setCloudBubble({ cloud_text: `“${clean}”`, animation: 'tilt_head', sound: 'none' });
           setStateRef.current('thinking');
           dispatchCommand(clean, !mutedRef.current);
         }
@@ -506,6 +528,7 @@ export default function OverlayBotPage() {
                   'x-stt-mode': isAwaiting ? 'command' : 'wake',
                 },
                 body: pcm.buffer as ArrayBuffer,
+                signal: AbortSignal.timeout(5500),
               });
               const data = (await res.json()) as { text?: string; provider?: string };
               let finalTranscript = data.text?.trim() ?? '';
@@ -529,6 +552,7 @@ export default function OverlayBotPage() {
                         'x-stt-mode': 'command',
                       },
                       body: pcm.buffer as ArrayBuffer,
+                      signal: AbortSignal.timeout(5500),
                     });
                     const hiData = (await hiRes.json()) as { text?: string };
                     if (hiData.text?.trim()) {
@@ -690,10 +714,11 @@ export default function OverlayBotPage() {
         const wakeMatch = transcript.match(WAKE_REGEX) ?? transcript.match(WAKE_WORD_PHONETIC);
         if (wakeMatch) {
           const cmd = stripRepeatedWakePrefix(transcript);
-          setExpanded(true);
           if (cmd) {
             playSiriChime();
             setLiveTranscript(cmd);
+            setPetAnim('tilt_head');
+            setCloudBubble({ cloud_text: `“${cmd}”`, animation: 'tilt_head', sound: 'none' });
             setStateRef.current('thinking');
             void sendRef.current(cmd, { voice: !mutedRef.current });
           } else {
@@ -758,6 +783,48 @@ export default function OverlayBotPage() {
   const displayReply = streamingText || lastAssistantMsg?.content || 'Say "Hey Minnie" or tap Minnie.';
   const replyFontClass =
     displayReply.length > 130 ? 'text-[11px]' : displayReply.length > 75 ? 'text-[11.5px]' : 'text-[12.5px]';
+
+  // Keep pure-Minnie floating cloud bubble & tail/paw actions synced automatically
+  useEffect(() => {
+    if (expanded) return;
+    if (state === 'thinking') {
+      setPetAnim('tilt_head');
+      const text = streamingText
+        ? streamingText
+        : liveTranscript && liveTranscript !== 'Transcribing voice...'
+          ? `“${liveTranscript}”`
+          : 'Thinking…';
+      setCloudBubble({ cloud_text: text, animation: 'tilt_head', sound: 'none' });
+      return;
+    }
+    if (state === 'speaking') {
+      setPetAnim('tail_wag');
+      const text = streamingText || lastAssistantMsg?.content || 'Speaking…';
+      setCloudBubble({ cloud_text: text, animation: 'tail_wag', sound: 'none' });
+      return;
+    }
+    if (state === 'listening' || awaitingCommand) {
+      setPetAnim((prev) => (prev === 'wave' ? 'wave' : 'tail_wag'));
+      if (liveTranscript && liveTranscript !== 'Transcribing voice...' && !liveTranscript.startsWith('Listening')) {
+        setCloudBubble({ cloud_text: `“${liveTranscript}”`, animation: 'tail_wag', sound: 'none' });
+      }
+      return;
+    }
+    if (state === 'idle') {
+      if (lastAssistantMsg?.content) {
+        setPetAnim('tail_wag');
+        setCloudBubble({ cloud_text: lastAssistantMsg.content, animation: 'tail_wag', sound: 'none' });
+        const hideTimer = setTimeout(() => {
+          if (stateRef.current === 'idle' && !inConversationRef.current) {
+            setCloudBubble(null);
+            setPetAnim('idle');
+          }
+        }, 5200);
+        return () => clearTimeout(hideTimer);
+      }
+      setPetAnim('idle');
+    }
+  }, [state, expanded, streamingText, liveTranscript, awaitingCommand, lastAssistantMsg?.id, lastAssistantMsg?.content]);
 
   const beginDrag = (e: React.PointerEvent) => {
     if (e.button !== 0) return;

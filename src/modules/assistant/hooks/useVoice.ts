@@ -130,6 +130,8 @@ export function useVoiceRecognition({
 
       const pcm16k = downsampleTo16k(chunks, sampleRate);
       void (async () => {
+        const ctrl = new AbortController();
+        const sttTimeout = setTimeout(() => ctrl.abort(), 6500);
         try {
           const res = await fetch('/api/jarvis/stt', {
             method: 'POST',
@@ -138,10 +140,12 @@ export function useVoiceRecognition({
               'x-stt-mode': 'command',
             },
             body: pcm16k.buffer as ArrayBuffer,
+            signal: ctrl.signal,
           });
           const data = (await res.json()) as { text?: string; error?: string };
           const text = data.text?.trim() ?? '';
           setPartial('');
+          onPartialRef.current?.('');
           if (text) {
             onPartialRef.current?.(text);
             onFinalRef.current?.(text);
@@ -152,7 +156,10 @@ export function useVoiceRecognition({
           }
         } catch (err) {
           setPartial('');
+          onPartialRef.current?.('');
           setError(err instanceof Error ? err.message : 'Offline voice transcription failed.');
+        } finally {
+          clearTimeout(sttTimeout);
         }
       })();
     };
@@ -190,7 +197,7 @@ export function useVoiceRecognition({
         if (rms > 0.006) {
           heardSpeech = true;
           lastSoundAt = now;
-        } else if (heardSpeech && now - lastSoundAt > 950) {
+        } else if (heardSpeech && now - lastSoundAt > 680) {
           finish(true);
         }
       };
@@ -201,8 +208,8 @@ export function useVoiceRecognition({
       setListening(true);
       onStateRef.current?.(true);
 
-      // Safety cap at 9 seconds per utterance
-      maxTimer = setTimeout(() => finish(true), 9000);
+      // Safety cap at 7 seconds per utterance
+      maxTimer = setTimeout(() => finish(true), 7000);
     } catch (err) {
       finish(false);
       const msg = err instanceof Error ? err.message : 'Microphone permission denied.';

@@ -7,6 +7,8 @@ export type PugAnimation =
   | 'tilt_head'
   | 'bark_soft'
   | 'bark_loud'
+  | 'wave'
+  | 'tail_wag'
   | 'sleep';
 
 export interface CompanionBubble {

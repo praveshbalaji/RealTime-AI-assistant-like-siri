@@ -45,26 +45,36 @@ export function MinniePetSprite({
   }, []);
 
   const src =
-    mouthLevel > 0.16 || isBarking
+    mouthLevel > 0.12 || isBarking
       ? '/minnie-pet-bark.png'
-      : effectiveAnim === 'tilt_head'
-        ? '/minnie-pet-tilt.png'
-        : '/minnie-pet-idle.png';
+      : effectiveAnim === 'wave'
+        ? '/minnie-pet-wave.png'
+        : effectiveAnim === 'tilt_head'
+          ? '/minnie-pet-tilt.png'
+          : '/minnie-pet-idle.png';
 
-  const speakingScale = state === 'speaking' && mouthLevel > 0.16 ? 1 + mouthLevel * 0.03 : 1;
+  const speakingScale = state === 'speaking' && mouthLevel > 0.12 ? 1 + mouthLevel * 0.045 : 1;
 
   const animateProps =
     isBarking
       ? { y: [0, -8, 0, -6, 0], scale: [1, 1.05, 0.99, 1.04, 1], rotate: [0, -2, 2, -1, 0] }
       : state === 'speaking'
-        ? { y: mouthLevel > 0.16 ? -3 : 0, scale: speakingScale }
-        : effectiveAnim === 'walk'
-          ? { x: [-6, 6, -6], y: [0, -4, 0, -4, 0], rotate: [-2, 2, -2] }
-          : effectiveAnim === 'tilt_head'
-            ? { y: [0, -2, 0], rotate: [0, -3, 0] }
-            : effectiveAnim === 'sleep'
-              ? { scaleY: [1, 0.97, 1], y: [0, 2, 0] }
-              : { y: [0, -3, 0], scale: [1, 1.012, 1] };
+        ? {
+            y: mouthLevel > 0.12 ? -4 : 0,
+            scale: speakingScale,
+            rotate: mouthLevel > 0.25 ? [-1.5, 1.5, -1] : 0,
+          }
+        : effectiveAnim === 'wave'
+          ? { y: [0, -6, 0, -5, 0], rotate: [0, -4, 3, -3, 0], scale: [1, 1.04, 1] }
+          : effectiveAnim === 'tail_wag'
+            ? { y: [0, -4, 0, -4, 0], rotate: [-3.5, 3.5, -3.5, 3.5, -3.5], scale: [1, 1.025, 1] }
+            : effectiveAnim === 'walk'
+              ? { x: [-6, 6, -6], y: [0, -4, 0, -4, 0], rotate: [-2, 2, -2] }
+              : effectiveAnim === 'tilt_head'
+                ? { y: [0, -2, 0], rotate: [0, -4, 0] }
+                : effectiveAnim === 'sleep'
+                  ? { scaleY: [1, 0.97, 1], y: [0, 2, 0] }
+                  : { y: [0, -3, 0], scale: [1, 1.012, 1] };
 
   const glowFilter =
     state === 'listening'
@@ -78,7 +88,16 @@ export function MinniePetSprite({
       className={`relative flex items-end justify-center select-none ${className}`}
       animate={animateProps}
       transition={{
-        duration: state === 'speaking' ? 0.08 : isBarking ? 0.55 : 3.2,
+        duration:
+          state === 'speaking'
+            ? 0.05
+            : isBarking
+              ? 0.55
+              : effectiveAnim === 'wave'
+                ? 0.95
+                : effectiveAnim === 'tail_wag'
+                  ? 0.65
+                  : 3.2,
         repeat: state === 'speaking' ? 0 : Infinity,
         ease: 'easeInOut',
       }}

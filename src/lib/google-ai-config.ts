@@ -7,15 +7,16 @@ const CACHE_KEY = 'jarvis:gemini:api_key';
 const SETTING_KEY = 'gemini_api_key';
 
 export const GEMINI_CHAT_MODELS = [
+  'gemini-3.1-flash-lite',
+  'gemini-3.1-flash-lite-preview',
   'gemini-3.5-flash',
-  'gemini-3.5-flash-lite',
   'gemini-flash-latest',
-  'gemini-flash-lite-latest',
 ] as const;
 
 export const GEMINI_AUDIO_MODELS = [
+  'gemini-3.1-flash-lite',
+  'gemini-3.1-flash-lite-preview',
   'gemini-3.5-flash',
-  'gemini-3.5-flash-lite',
   'gemini-flash-latest',
 ] as const;
 
@@ -169,9 +170,11 @@ export interface GeminiRequestOptions {
   timeoutMs?: number;
 }
 
+const modelCooldownUntil = new Map<string, number>();
+
 /**
  * Calls Google Gemini REST (`v1beta/generateContent`) across a prioritized
- * free-tier model fallback chain, disabling 2.5 thinking latency when appropriate.
+ * free-tier model fallback chain, skipping rate-limited/overloaded models immediately.
  */
 export async function callGeminiGenerateContent(
   opts: GeminiRequestOptions,
@@ -182,14 +185,17 @@ export async function callGeminiGenerateContent(
     contents,
     systemInstruction,
     temperature = 0.35,
-    maxOutputTokens = 600,
-    timeoutMs = 20000,
+    maxOutputTokens = 320,
+    timeoutMs = 8500,
   } = opts;
 
   let lastError = 'Gemini request failed';
   let lastStatus = 502;
+  const now = Date.now();
+  const activeModels = models.filter((m) => now >= (modelCooldownUntil.get(m) ?? 0));
+  const chain = activeModels.length > 0 ? activeModels : models;
 
-  for (const model of models) {
+  for (const model of chain) {
     const generationConfig: Record<string, unknown> = {
       temperature,
       maxOutputTokens,
@@ -223,6 +229,9 @@ export async function callGeminiGenerateContent(
         lastStatus = res.status;
         const errBody = await res.text().catch(() => '');
         lastError = `Gemini ${model} (${res.status}): ${errBody.slice(0, 180)}`;
+        if (res.status === 429 || res.status === 503 || res.status === 404) {
+          modelCooldownUntil.set(model, Date.now() + 90_000);
+        }
         // Invalid API key won't succeed on another model
         if (res.status === 400 || res.status === 401 || res.status === 403) {
           if (errBody.toLowerCase().includes('api key')) {

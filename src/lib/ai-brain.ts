@@ -44,27 +44,31 @@ export function hasZaiConfig(): boolean {
   });
 }
 
+let ollamaCooldownUntil = 0;
+
 export async function getOllamaStatus(): Promise<{
   available: boolean;
   baseUrl: string;
   models: string[];
 }> {
   const baseUrl = (process.env.OLLAMA_BASE_URL ?? 'http://127.0.0.1:11434').replace(/\/$/, '');
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 2500);
-      const res = await fetch(`${baseUrl}/api/tags`, { signal: controller.signal });
-      clearTimeout(timer);
-      if (res.ok) {
-        const json = (await res.json()) as { models?: { name: string }[] };
-        const models = (json.models ?? []).map((m) => m.name).filter(Boolean);
-        return { available: models.length > 0, baseUrl, models };
-      }
-    } catch {
-      if (attempt < 2) await new Promise((r) => setTimeout(r, 700));
-    }
+  if (Date.now() < ollamaCooldownUntil) {
+    return { available: false, baseUrl, models: [] };
   }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 700);
+    const res = await fetch(`${baseUrl}/api/tags`, { signal: controller.signal });
+    clearTimeout(timer);
+    if (res.ok) {
+      const json = (await res.json()) as { models?: { name: string }[] };
+      const models = (json.models ?? []).map((m) => m.name).filter(Boolean);
+      return { available: models.length > 0, baseUrl, models };
+    }
+  } catch {
+    /* Ollama not running */
+  }
+  ollamaCooldownUntil = Date.now() + 60_000;
   return { available: false, baseUrl, models: [] };
 }
 
