@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Minnie</string>
+    <string name="accessibility_service_desc">Allows Minnie to read on-screen text in memory, fill or overwrite text fields, select dropdowns, toggle switches, and click buttons in other apps when you command her.</string>
+</resources>

@@ -1,0 +1,1109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Minnie</title>
+  <style>
+    :root {
+      --bg: #060b14;
+      --card: rgba(15, 23, 42, 0.88);
+      --cyan: #22d3ee;
+      --amber: #f59e0b;
+      --emerald: #34d399;
+      --rose: #fb7185;
+      --border: rgba(34, 211, 238, 0.28);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      background: radial-gradient(circle at 50% 18%, rgba(34,211,238,0.14), #060b14 62%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+    .app {
+      display: flex; flex-direction: column; height: 100dvh; width: 100%;
+      padding-top: max(10px, env(safe-area-inset-top));
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 16px; border-bottom: 1px solid rgba(34,211,238,0.18);
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .brand-title { font-family: ui-monospace, monospace; font-weight: 700; letter-spacing: .16em; font-size: 14px; color: #a5f3fc; }
+    .badge {
+      font-family: ui-monospace, monospace; font-size: 10px; padding: 3px 8px; border-radius: 999px;
+      background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.35);
+    }
+    .hdr-actions { display: flex; align-items: center; gap: 6px; }
+    .pill-btn {
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      border-radius: 999px; padding: 6px 10px; font-size: 11px; font-family: ui-monospace, monospace;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .pill-btn.active { border-color: rgba(52,211,153,0.65); background: rgba(52,211,153,0.18); color: #a7f3d0; }
+    .icon-btn {
+      width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); display: grid; place-items: center; cursor: pointer;
+    }
+
+    /* Pure Floating Pet Stage (no circle frame — only Minnie + floating cloud bubble) */
+    .stage {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 6px 16px 4px; flex-shrink: 0; position: relative;
+    }
+    .cloud-bubble {
+      display: none; max-width: 90%; margin-bottom: 4px; padding: 9px 14px;
+      border-radius: 22px; background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(103, 232, 249, 0.45);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+    .cloud-text { font-size: 13px; line-height: 1.35; color: #f8fafc; margin: 0; }
+    .cloud-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+    .cloud-act-btn {
+      border: 1px solid rgba(34,211,238,0.55); background: rgba(34,211,238,0.2);
+      color: #cffafe; border-radius: 999px; padding: 4px 11px; font-size: 11px; cursor: pointer;
+    }
+    .avatar-wrap {
+      position: relative; width: 176px; height: 176px; display: flex; align-items: flex-end; justify-content: center;
+      cursor: pointer; user-select: none;
+    }
+    .pet-shadow {
+      position: absolute; bottom: 4px; width: 64%; height: 12px; border-radius: 999px;
+      background: rgba(0,0,0,0.5); filter: blur(8px); pointer-events: none;
+    }
+    .pet-img {
+      position: relative; width: 172px; height: 172px; object-fit: contain; object-position: bottom center;
+      filter: drop-shadow(0 10px 16px rgba(0,0,0,0.55));
+      animation: float 3.2s ease-in-out infinite;
+    }
+    .avatar-wrap.listening .pet-img {
+      filter: drop-shadow(0 8px 18px rgba(245,158,11,0.55));
+      animation: tiltBob 2.1s ease-in-out infinite;
+    }
+    .avatar-wrap.speaking .pet-img, .avatar-wrap.bark_soft .pet-img {
+      filter: drop-shadow(0 8px 18px rgba(34,211,238,0.55));
+      animation: speakPulse .48s ease-in-out infinite;
+    }
+    .avatar-wrap.bark_loud .pet-img {
+      filter: drop-shadow(0 8px 22px rgba(251,113,133,0.7));
+      animation: barkJump .48s ease-in-out infinite;
+    }
+    .avatar-wrap.walk .pet-img { animation: walkWaddle 1.2s ease-in-out infinite; }
+    @keyframes float { 0%,100%{ transform: translateY(0px); } 50%{ transform: translateY(-4px); } }
+    @keyframes tiltBob { 0%,100%{ transform: translateY(0px) rotate(0deg); } 50%{ transform: translateY(-3px) rotate(-3deg); } }
+    @keyframes speakPulse { 0%,100%{ transform: translateY(0) scale(1); } 50%{ transform: translateY(-4px) scale(1.03); } }
+    @keyframes barkJump { 0%,100%{ transform: translateY(0) scale(1); } 50%{ transform: translateY(-8px) scale(1.06); } }
+    @keyframes walkWaddle { 0%,100%{ transform: translateX(-6px) rotate(-2deg); } 50%{ transform: translateX(6px) rotate(2deg); } }
+
+    .status-row { margin-top: 8px; display: flex; align-items: center; gap: 8px; }
+    .status-text { font-family: ui-monospace, monospace; font-size: 11px; letter-spacing: .08em; color: #67e8f9; text-transform: uppercase; }
+    .stop-pill {
+      display: none; border: 1px solid rgba(251,113,133,0.6); background: rgba(251,113,133,0.18);
+      color: #fecdd3; border-radius: 999px; padding: 2px 9px; font-size: 10px; font-family: ui-monospace, monospace; cursor: pointer;
+    }
+    .live-caption {
+      margin-top: 6px; max-width: 92%; padding: 4px 10px; border-radius: 8px;
+      background: rgba(245,158,11,0.15); color: #fde68a; font-family: ui-monospace, monospace;
+      font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: none;
+    }
+
+    /* Chat Area */
+    .chat {
+      flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .bubble {
+      max-width: 88%; padding: 10px 13px; border-radius: 16px; font-size: 14px; line-height: 1.42;
+      word-break: break-word;
+    }
+    .bubble.user {
+      align-self: flex-end; background: rgba(245,158,11,0.16);
+      border: 1px solid rgba(245,158,11,0.38); color: #fef3c7; border-bottom-right-radius: 4px;
+    }
+    .bubble.assistant {
+      align-self: flex-start; background: rgba(15,23,42,0.88);
+      border: 1px solid rgba(34,211,238,0.28); color: #f1f5f9; border-bottom-left-radius: 4px;
+    }
+    .sketch-box {
+      margin-top: 8px; border-radius: 12px; background: #0b1322; border: 1px solid rgba(34,211,238,0.3);
+      padding: 8px; display: flex; justify-content: center;
+    }
+    .sketch-box svg { max-width: 100%; height: auto; max-height: 200px; }
+    .code-box {
+      margin-top: 8px; border-radius: 10px; background: #020617; border: 1px solid rgba(34,211,238,0.25);
+      padding: 10px; font-family: ui-monospace, monospace; font-size: 12px; overflow-x: auto; white-space: pre-wrap;
+    }
+    .copy-mini {
+      margin-top: 6px; border: 1px solid var(--border); background: rgba(34,211,238,0.12);
+      color: #a5f3fc; border-radius: 8px; padding: 4px 10px; font-size: 11px; cursor: pointer;
+    }
+
+    /* Composer */
+    .composer {
+      display: flex; align-items: center; gap: 8px; padding: 10px 12px 4px;
+      border-top: 1px solid rgba(34,211,238,0.18); background: rgba(2,6,23,0.92); flex-shrink: 0;
+    }
+    .mic-btn {
+      width: 44px; height: 44px; border-radius: 999px; border: 1px solid rgba(34,211,238,0.5);
+      background: rgba(34,211,238,0.16); color: #a5f3fc; display: grid; place-items: center;
+      flex-shrink: 0; cursor: pointer; font-size: 18px;
+    }
+    .mic-btn.active { border-color: var(--amber); background: rgba(245,158,11,0.24); color: #fde68a; }
+    input.cmd-input {
+      flex: 1; min-width: 0; height: 44px; border-radius: 999px; padding: 0 15px;
+      border: 1px solid rgba(34,211,238,0.3); background: #0f172a; color: #f8fafc;
+      font-size: 14px; outline: none;
+    }
+    input.cmd-input:focus { border-color: var(--cyan); }
+    .send-btn {
+      width: 44px; height: 44px; border-radius: 999px; border: 1px solid rgba(34,211,238,0.5);
+      background: rgba(34,211,238,0.2); color: #cffafe; display: grid; place-items: center;
+      flex-shrink: 0; cursor: pointer; font-size: 16px;
+    }
+
+    /* Settings sheet */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(2,6,23,0.82); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+    }
+    .modal {
+      width: 100%; max-width: 380px; border-radius: 18px; background: #0f172a;
+      border: 1px solid rgba(34,211,238,0.4); padding: 16px;
+    }
+    .modal h3 { margin: 0 0 10px; font-size: 15px; color: #a5f3fc; }
+    .modal label { display: block; font-size: 11px; color: var(--muted); margin: 8px 0 4px; font-family: ui-monospace, monospace; }
+    .modal input {
+      width: 100%; height: 38px; border-radius: 10px; border: 1px solid var(--border);
+      background: #020617; color: #f8fafc; padding: 0 10px; font-size: 13px;
+    }
+    .modal-row { display: flex; gap: 8px; margin-top: 14px; justify-content: flex-end; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <span class="brand-title">MINNIE</span>
+        <span class="badge" id="modelBadge">GEMINI LIVE</span>
+      </div>
+      <div class="hdr-actions">
+        <button type="button" class="pill-btn active" id="realtimeBtn" title="Continuous realtime voice conversation">
+          <span>●</span><span id="realtimeLabel">REALTIME</span>
+        </button>
+        <button type="button" class="icon-btn" id="muteBtn" title="Voice reply">🔊</button>
+        <button type="button" class="icon-btn" id="clearBtn" title="Clear chat">🗑</button>
+        <button type="button" class="icon-btn" id="settingsBtn" title="Settings">⚙</button>
+      </div>
+    </header>
+
+    <section class="stage">
+      <div class="cloud-bubble" id="cloudBubble">
+        <p class="cloud-text" id="cloudText"></p>
+        <div class="cloud-actions" id="cloudActions"></div>
+      </div>
+      <div class="avatar-wrap idle" id="avatarWrap" role="button" aria-label="Tap Minnie to talk">
+        <div class="pet-shadow"></div>
+        <img class="pet-img" id="petImg" src="./minnie-pet-idle.png" alt="Minnie" />
+      </div>
+      <div class="status-row">
+        <span class="status-text" id="statusText">TAP MINNIE TO TALK</span>
+        <button type="button" class="stop-pill" id="stopBtn">STOP</button>
+      </div>
+      <div class="live-caption" id="liveCaption"></div>
+    </section>
+
+    <main class="chat" id="chatLog">
+      <div class="bubble assistant">Hi PB, I'm right here with you. Tap me or speak whenever you need anything.</div>
+    </main>
+
+    <div id="permBar" style="display:none; padding: 6px 12px; gap: 6px; flex-wrap: wrap; border-top: 1px solid rgba(34,211,238,0.18); background: rgba(6,11,20,0.92);">
+      <button type="button" class="pill-btn" id="btnFloatPerm">Enable Floating Pet</button>
+      <button type="button" class="pill-btn" id="btnAccPerm">Enable 3rd-Party Control</button>
+      <button type="button" class="pill-btn" id="btnAssistPerm">Set Siri Gesture</button>
+      <button type="button" class="pill-btn" id="btnWakeToggle">Voice Wake: OFF</button>
+      <button type="button" class="pill-btn active" id="btnSummonOverlay">Show Floating UI</button>
+    </div>
+
+    <form class="composer" id="cmdForm">
+      <button type="button" class="mic-btn" id="micBtn" aria-label="Microphone">🎙</button>
+      <input class="cmd-input" id="cmdInput" placeholder="Ask Minnie or give a command..." autocomplete="off" />
+      <button type="submit" class="send-btn" aria-label="Send">➤</button>
+    </form>
+  </div>
+
+  <div class="modal-bg" id="settingsModal">
+    <div class="modal">
+      <h3>Minnie App Settings</h3>
+      <label>GOOGLE GEMINI API KEY</label>
+      <input id="cfgApiKey" type="password" placeholder="AQ... or AIza..." />
+      <label>OPTIONAL WINDOWS PC / IOT BRIDGE URL</label>
+      <input id="cfgPcUrl" type="url" placeholder="http://192.168.1.10:3002" />
+      <div class="modal-row">
+        <button type="button" class="pill-btn" id="closeSettings">Close</button>
+        <button type="button" class="pill-btn active" id="saveSettings">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const DEFAULT_KEY = '';
+      const GEMINI_MODELS = ['gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest'];
+
+      const STORAGE_KEY = 'minnie_api_key_v1';
+      const PC_URL_KEY = 'minnie_pc_url_v1';
+
+      let apiKey = localStorage.getItem(STORAGE_KEY) || DEFAULT_KEY;
+      let pcUrl = localStorage.getItem(PC_URL_KEY) || '';
+      let realtime = true;
+      let muted = false;
+      let currentState = 'idle'; // idle | listening | thinking | speaking
+      let history = [];
+      let webRec = null;
+
+      const avatarWrap = document.getElementById('avatarWrap');
+      const petImg = document.getElementById('petImg');
+      const cloudBubble = document.getElementById('cloudBubble');
+      const cloudTextEl = document.getElementById('cloudText');
+      const cloudActionsEl = document.getElementById('cloudActions');
+      const statusText = document.getElementById('statusText');
+      const stopBtn = document.getElementById('stopBtn');
+      const liveCaption = document.getElementById('liveCaption');
+      const chatLog = document.getElementById('chatLog');
+      const micBtn = document.getElementById('micBtn');
+      const cmdForm = document.getElementById('cmdForm');
+      const cmdInput = document.getElementById('cmdInput');
+      const realtimeBtn = document.getElementById('realtimeBtn');
+      const realtimeLabel = document.getElementById('realtimeLabel');
+      const muteBtn = document.getElementById('muteBtn');
+      const clearBtn = document.getElementById('clearBtn');
+      const settingsBtn = document.getElementById('settingsBtn');
+      const settingsModal = document.getElementById('settingsModal');
+      const cfgApiKey = document.getElementById('cfgApiKey');
+      const cfgPcUrl = document.getElementById('cfgPcUrl');
+      const closeSettings = document.getElementById('closeSettings');
+      const saveSettings = document.getElementById('saveSettings');
+      let barkInterval = null;
+      let activeAnim = 'idle';
+
+      const TRACKER_KEY = 'minnie_mobile_tracker_v1';
+      function loadTracker() {
+        try {
+          return Object.assign({ lastMorning: '', breakMin: 0, continuousSec: 0, snoozeUntil: 0, escalations: 0, reminders: [] }, JSON.parse(localStorage.getItem(TRACKER_KEY) || '{}'));
+        } catch (e) {
+          return { lastMorning: '', breakMin: 0, continuousSec: 0, snoozeUntil: 0, escalations: 0, reminders: [] };
+        }
+      }
+      function saveTracker(t) {
+        try { localStorage.setItem(TRACKER_KEY, JSON.stringify(t)); } catch (e) {}
+      }
+
+      function playPugSound(kind) {
+        if (!kind || kind === 'none' || muted) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          if (ctx.state === 'suspended') void ctx.resume();
+          const woof = (t, loud) => {
+            const osc = ctx.createOscillator(), filt = ctx.createBiquadFilter(), g = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(loud ? 340 : 280, t);
+            osc.frequency.exponentialRampToValueAtTime(145, t + (loud ? 0.18 : 0.14));
+            filt.type = 'bandpass'; filt.frequency.value = loud ? 680 : 520; filt.Q.value = 1.6;
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.exponentialRampToValueAtTime(loud ? 0.34 : 0.16, t + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.001, t + (loud ? 0.18 : 0.14));
+            osc.connect(filt); filt.connect(g); g.connect(ctx.destination);
+            osc.start(t); osc.stop(t + 0.2);
+          };
+          const now = ctx.currentTime;
+          if (kind === 'soft_woof' || kind === 'snort') woof(now, false);
+          else if (kind === 'loud_bark') { woof(now, true); woof(now + 0.22, true); }
+          setTimeout(() => void ctx.close().catch(() => {}), 800);
+        } catch (e) {}
+      }
+
+      function updatePetVisual(animName) {
+        if (barkInterval) { clearInterval(barkInterval); barkInterval = null; }
+        const pose = animName || activeAnim || currentState;
+        avatarWrap.className = 'avatar-wrap ' + pose;
+        const talky = pose === 'speaking' || pose === 'bark_soft' || pose === 'bark_loud';
+        if (talky) {
+          let open = true;
+          petImg.src = './minnie-pet-bark.png';
+          barkInterval = setInterval(() => {
+            open = !open;
+            petImg.src = open ? './minnie-pet-bark.png' : './minnie-pet-idle.png';
+          }, 210);
+        } else if (pose === 'listening' || pose === 'thinking' || pose === 'tilt_head') {
+          petImg.src = './minnie-pet-tilt.png';
+        } else {
+          petImg.src = './minnie-pet-idle.png';
+        }
+      }
+
+      function showCloudBubble(cfg) {
+        if (!cfg || !cfg.cloud_text) {
+          cloudBubble.style.display = 'none';
+          return;
+        }
+        cloudTextEl.textContent = cfg.cloud_text;
+        cloudActionsEl.innerHTML = '';
+        (cfg.actions || []).forEach((label) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'cloud-act-btn';
+          b.textContent = label;
+          b.onclick = () => {
+            const tr = loadTracker();
+            if (label === 'Take Break') {
+              saveTracker({ ...tr, continuousSec: 0, escalations: 0, snoozeUntil: 0 });
+              showCloudBubble({ cloud_text: 'Good human! Enjoy your 5-minute stretch, PB.', animation: 'sit', sound: 'snort' });
+              setTimeout(() => showCloudBubble(null), 4000);
+            } else if (label === 'Snooze 10m') {
+              saveTracker({ ...tr, snoozeUntil: Date.now() + 600000 });
+              showCloudBubble(null);
+            } else if (label.includes('Break')) {
+              const mins = label.includes('30') ? 30 : 45;
+              saveTracker({ ...tr, breakMin: mins, escalations: 0 });
+              showCloudBubble({ cloud_text: 'Break timer set every ' + mins + ' minutes, PB!', animation: 'sit', sound: 'soft_woof' });
+              setTimeout(() => showCloudBubble(null), 3500);
+            } else {
+              showCloudBubble(null);
+            }
+          };
+          cloudActionsEl.appendChild(b);
+        });
+        cloudBubble.style.display = 'block';
+        if (cfg.animation) {
+          activeAnim = cfg.animation;
+          updatePetVisual(cfg.animation);
+        }
+        if (cfg.sound) playPugSound(cfg.sound);
+      }
+
+      function hasAndroid() {
+        return typeof window.MinnieNative !== 'undefined' && window.MinnieNative !== null;
+      }
+      function hasIOS() {
+        return !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.minnie);
+      }
+
+      function setState(next) {
+        currentState = next;
+        if (next !== 'idle') activeAnim = next;
+        else activeAnim = 'idle';
+        updatePetVisual(activeAnim);
+        micBtn.className = 'mic-btn' + (next === 'listening' ? ' active' : '');
+        stopBtn.style.display = next === 'idle' ? 'none' : 'inline-block';
+        if (next === 'listening') statusText.textContent = 'LISTENING TO PB…';
+        else if (next === 'thinking') statusText.textContent = 'THINKING…';
+        else if (next === 'speaking') statusText.textContent = 'SPEAKING…';
+        else statusText.textContent = realtime ? 'TAP MINNIE TO TALK' : 'STANDBY';
+      }
+
+      function showCaption(text) {
+        if (!text) {
+          liveCaption.style.display = 'none';
+          liveCaption.textContent = '';
+        } else {
+          liveCaption.style.display = 'block';
+          liveCaption.textContent = text;
+        }
+      }
+
+      function cleanForSpeech(raw) {
+        return String(raw || '')
+          .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+          .replace(/https?:\/\/\S+/g, '')
+          .replace(/[`*_#>~]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function addBubble(role, text, extra) {
+        const div = document.createElement('div');
+        div.className = 'bubble ' + role;
+        const p = document.createElement('div');
+        p.textContent = text;
+        div.appendChild(p);
+
+        if (extra && extra.svg) {
+          const sbox = document.createElement('div');
+          sbox.className = 'sketch-box';
+          sbox.innerHTML = extra.svg;
+          div.appendChild(sbox);
+        }
+        if (extra && extra.code) {
+          const pre = document.createElement('pre');
+          pre.className = 'code-box';
+          pre.textContent = extra.code;
+          div.appendChild(pre);
+          const cp = document.createElement('button');
+          cp.type = 'button';
+          cp.className = 'copy-mini';
+          cp.textContent = 'Copy code';
+          cp.onclick = () => navigator.clipboard && navigator.clipboard.writeText(extra.code);
+          div.appendChild(cp);
+        }
+
+        chatLog.appendChild(div);
+        chatLog.scrollTop = chatLog.scrollHeight;
+      }
+
+      function onSpeechFinished() {
+        if (currentState === 'speaking') setState('idle');
+        if (realtime && !muted && currentState === 'idle') {
+          setTimeout(() => {
+            if (realtime && currentState === 'idle') startListening();
+          }, 420);
+        }
+      }
+      window.__minnieSpeechDone = onSpeechFinished;
+
+      function speakText(raw) {
+        const clean = cleanForSpeech(raw);
+        if (muted || !clean) {
+          setState('idle');
+          return;
+        }
+        setState('speaking');
+        void speakWithGoogleOrNative(clean);
+      }
+
+      async function playAudioBytes(bytes, pitchRate) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return false;
+        const ctx = new AudioCtx();
+        if (ctx.state === 'suspended') await ctx.resume();
+        const decoded = await ctx.decodeAudioData(bytes.buffer.slice(0));
+        const src = ctx.createBufferSource();
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 128;
+        const td = new Float32Array(analyser.fftSize);
+        src.buffer = decoded;
+        src.playbackRate.value = pitchRate || 1.18;
+        src.connect(analyser);
+        analyser.connect(ctx.destination);
+        let rafId = null;
+        const pumpMouth = () => {
+          analyser.getFloatTimeDomainData(td);
+          let s = 0;
+          for (let k = 0; k < td.length; k++) s += td[k] * td[k];
+          const rms = Math.sqrt(s / td.length);
+          petImg.src = rms > 0.018 ? './minnie-pet-bark.png' : './minnie-pet-idle.png';
+          rafId = requestAnimationFrame(pumpMouth);
+        };
+        window.__minnieStopAudio = () => {
+          if (rafId) cancelAnimationFrame(rafId);
+          petImg.src = './minnie-pet-idle.png';
+          try { src.stop(); void ctx.close(); } catch (e) {}
+        };
+        src.onended = () => {
+          if (rafId) cancelAnimationFrame(rafId);
+          petImg.src = './minnie-pet-idle.png';
+          window.__minnieStopAudio = null;
+          try { void ctx.close(); } catch (e) {}
+          onSpeechFinished();
+        };
+        src.start(0);
+        rafId = requestAnimationFrame(pumpMouth);
+        return true;
+      }
+
+      let geminiTtsCoolUntil = 0;
+
+      async function speakWithGoogleOrNative(clean) {
+        // 1. Primary: Google Gemini Tamil little girl baby voice (skip briefly if 429 cooldown)
+        if (Date.now() >= geminiTtsCoolUntil) {
+          const framedTts =
+            '#### SAMPLE CONTEXT\n' +
+            'A very sweet, soft, cheerful 5-year-old Tamil baby girl speaking gently in a quiet warm room, with an affectionate South Indian Tamil little girl accent, high airy childlike sweetness, and clear gentle articulation.\n\n' +
+            '#### TRANSCRIPT\n' +
+            clean.slice(0, 600);
+          for (const ttsModel of ['gemini-2.5-flash-preview-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts']) {
+            try {
+              const res = await fetch(
+                'https://generativelanguage.googleapis.com/v1beta/models/' + ttsModel + ':generateContent',
+                {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', 'X-goog-api-key': apiKey },
+                  body: JSON.stringify({
+                    contents: [{ role: 'user', parts: [{ text: framedTts }] }],
+                    generationConfig: {
+                      responseModalities: ['AUDIO'],
+                      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Leda' } } },
+                    },
+                  }),
+                }
+              );
+              if (res.status === 429) { geminiTtsCoolUntil = Date.now() + 180000; break; }
+              if (!res.ok) continue;
+              const j = await res.json();
+              const inlinePart = j.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+              const b64 = inlinePart?.data;
+              if (!b64) continue;
+              const bin = atob(b64);
+              const rawBytes = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) rawBytes[i] = bin.charCodeAt(i);
+              let finalBytes = rawBytes;
+              const isRiff = rawBytes.length >= 4 && rawBytes[0] === 0x52 && rawBytes[1] === 0x49 && rawBytes[2] === 0x46 && rawBytes[3] === 0x46;
+              if (!isRiff) {
+                const rm = (inlinePart?.mimeType || '').match(/rate=(\d+)/i);
+                const sr = rm ? (Number(rm[1]) || 24000) : 24000;
+                const wav = new Uint8Array(44 + rawBytes.length);
+                const dv = new DataView(wav.buffer);
+                wav.set([0x52,0x49,0x46,0x46], 0);
+                dv.setUint32(4, 36 + rawBytes.length, true);
+                wav.set([0x57,0x41,0x56,0x45,0x66,0x6d,0x74,0x20], 8);
+                dv.setUint32(16, 16, true);
+                dv.setUint16(20, 1, true);
+                dv.setUint16(22, 1, true);
+                dv.setUint32(24, sr, true);
+                dv.setUint32(28, sr * 2, true);
+                dv.setUint16(32, 2, true);
+                dv.setUint16(34, 16, true);
+                wav.set([0x64,0x61,0x74,0x61], 36);
+                dv.setUint32(40, rawBytes.length, true);
+                wav.set(rawBytes, 44);
+                finalBytes = wav;
+              }
+              if (await playAudioBytes(finalBytes, 1.16)) return;
+            } catch (e) {}
+          }
+        }
+
+        // 2. Fallback: Free Google Tamil female voice with child-pitch lift
+        try {
+          const taRes = await fetch('https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=ta&q=' + encodeURIComponent(clean.slice(0, 180)));
+          if (taRes.ok) {
+            const arr = await taRes.arrayBuffer();
+            if (arr && arr.byteLength > 128 && await playAudioBytes(new Uint8Array(arr), 1.22)) return;
+          }
+        } catch (e) {}
+
+        // 2. Fallback: Native Android / iOS / Web TTS with soft high female pitch
+        if (hasAndroid() && typeof window.MinnieNative.speak === 'function') {
+          window.MinnieNative.speak(clean);
+          return;
+        }
+        if (hasIOS()) {
+          window.webkit.messageHandlers.minnie.postMessage({ type: 'speak', text: clean });
+          return;
+        }
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(clean);
+          u.rate = 0.96;
+          u.pitch = 1.58;
+          if (/[\u0B80-\u0BFF]/.test(clean)) u.lang = 'ta-IN';
+          const voices = window.speechSynthesis.getVoices();
+          const female = voices.find((v) => /pallavi|lekha|tamil|neerja|heera|aditi|raveena|samantha|aria|jenny|zira|female/i.test(v.name));
+          if (female) u.voice = female;
+          u.onend = onSpeechFinished;
+          u.onerror = onSpeechFinished;
+          window.speechSynthesis.speak(u);
+          return;
+        }
+        setState('idle');
+      }
+
+      function stopAll() {
+        if (typeof window.__minnieStopAudio === 'function') {
+          window.__minnieStopAudio();
+          window.__minnieStopAudio = null;
+        }
+        if (hasAndroid() && typeof window.MinnieNative.stopAll === 'function') {
+          window.MinnieNative.stopAll();
+        }
+        if (hasIOS()) {
+          window.webkit.messageHandlers.minnie.postMessage({ type: 'stop' });
+        }
+        if (webRec) {
+          try { webRec.stop(); } catch (e) {}
+          webRec = null;
+        }
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        setState('idle');
+      }
+
+      // Native phone OS command execution
+      async function runNativeAction(act) {
+        if (!act || !act.type) return null;
+        if (hasAndroid()) {
+          const N = window.MinnieNative;
+          if (act.type === 'open_app' && act.app) return N.openApp(act.app);
+          if (act.type === 'make_call' && act.target) return N.makeCall(act.target);
+          if (act.type === 'end_call') return N.endCall();
+          if (act.type === 'chat_message') return N.chatInApp(act.app || 'whatsapp', act.target || '', act.message || '');
+          if (act.type === 'send_email') return N.sendEmail(act.to || '', act.subject || '', act.body || '');
+          if (act.type === 'send_sms') return N.sendSms(act.to || '', act.body || '');
+          if (act.type === 'play_music' && act.query) return N.openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(act.query));
+          if (act.type === 'web_search' && act.query) return N.openUrl('https://www.google.com/search?q=' + encodeURIComponent(act.query));
+          if (act.type === 'open_url' && act.url) return N.openUrl(act.url);
+          if (act.type === 'write_text' || act.type === 'ui_overwrite') return N.writeInApp(act.field || '', act.text || '') ? 'ok' : '';
+          if (act.type === 'click_button' || act.type === 'ui_click_button') return N.clickControl(act.label || '', act.kind || 'button', act.state || 'toggle');
+          if (act.type === 'select_dropdown' || act.type === 'ui_select_dropdown') return N.selectDropdown(act.dropdown || '', act.option || '') ? 'ok' : '';
+          if (act.type === 'scroll') return N.scrollScreen(act.direction || 'down') ? 'ok' : '';
+          if (act.type === 'global_nav') return N.globalAction(act.action || 'back') ? 'ok' : '';
+        }
+        if (hasIOS()) {
+          window.webkit.messageHandlers.minnie.postMessage({ type: 'action', action: act });
+          return 'ok';
+        }
+        if (act.type === 'make_call' && act.target) {
+          window.location.href = 'tel:' + encodeURIComponent(act.target);
+        } else if (act.type === 'send_email') {
+          window.location.href = 'mailto:' + encodeURIComponent(act.to || '') + '?subject=' + encodeURIComponent(act.subject || '') + '&body=' + encodeURIComponent(act.body || '');
+        } else if (act.type === 'play_music' && act.query) {
+          window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(act.query), '_blank');
+        } else if (act.type === 'open_url' && act.url) {
+          window.open(act.url, '_blank');
+        }
+        return 'ok';
+      }
+
+      const SYSTEM_PROMPT =
+        'You are Minnie, PB\'s loyal caring AI companion speaking in an adorable soft Tamil little baby-girl voice (named after PB\'s beloved pet Minnie). Address the user as "PB". ' +
+        'Understand Tamil, Tanglish, and English fluently; reply warmly and concisely in plain spoken sentences (no markdown asterisks or bullet lists). ' +
+        'If PB wants an action on the phone, emit ONE JSON line first as [ACTION:{...}] using ONLY these types: ' +
+        '{"type":"open_app","app":"WhatsApp"}, ' +
+        '{"type":"make_call","target":"Mom or 9876543210"}, ' +
+        '{"type":"end_call"}, ' +
+        '{"type":"chat_message","app":"whatsapp","target":"Rahul","message":"Hello"}, ' +
+        '{"type":"send_sms","to":"...","body":"..."}, ' +
+        '{"type":"send_email","to":"...","subject":"...","body":"..."}, ' +
+        '{"type":"play_music","query":"song name"}, ' +
+        '{"type":"web_search","query":"..."}, ' +
+        '{"type":"write_text","field":"optional field name","text":"exact words to type/overwrite"}, ' +
+        '{"type":"click_button","label":"button or toggle label","kind":"button|radio|toggle","state":"on|off|toggle"}, ' +
+        '{"type":"select_dropdown","dropdown":"optional dropdown","option":"option text"}, ' +
+        '{"type":"scroll","direction":"up|down"}, ' +
+        '{"type":"global_nav","action":"back|home|recents"}, ' +
+        '{"type":"draw","prompt":"object to draw as clean minimal SVG on 240x180 viewBox"}, ' +
+        '{"type":"code","prompt":"programming request"} ' +
+        'Then write a warm 1-sentence confirmation for PB. ' +
+        'If a request cannot be achieved on a phone, say so briefly and honestly in 1 sentence and NEVER list capabilities like browsing or screenshots.';
+
+      async function callGemini(userText) {
+        if (hasAndroid() && typeof window.MinnieNative.askAi === 'function') {
+          const contextLines = history.slice(-6).map((m) => (m.role === 'assistant' ? 'Minnie: ' : 'PB: ') + m.content).join('\n');
+          const prompt = contextLines ? (contextLines + '\nPB: ' + userText) : userText;
+          const nativeRes = window.MinnieNative.askAi(prompt);
+          if (nativeRes && nativeRes.trim()) return nativeRes.trim();
+        }
+        const contents = history.slice(-10).map((m) => ({
+          role: m.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: m.content }],
+        }));
+        contents.push({ role: 'user', parts: [{ text: userText }] });
+
+        for (const model of GEMINI_MODELS) {
+          try {
+            const res = await fetch(
+              'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
+              {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-goog-api-key': apiKey,
+                },
+                body: JSON.stringify({
+                  systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+                  contents: contents,
+                  generationConfig: { temperature: 0.4, maxOutputTokens: 700 },
+                }),
+              }
+            );
+            if (!res.ok) continue;
+            const json = await res.json();
+            const text = (json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts || [])
+              .map((p) => p.text || '')
+              .join('')
+              .trim();
+            if (text) return text;
+          } catch (e) {}
+        }
+        return null;
+      }
+
+      async function generateSvgSketch(prompt) {
+        try {
+          const res = await fetch(
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-goog-api-key': apiKey },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: 'Return ONLY a clean valid <svg viewBox="0 0 240 180" xmlns="http://www.w3.org/2000/svg">...</svg> illustration for: ' + prompt + '. Use cyan (#22d3ee) and amber (#f59e0b) strokes.' }] }],
+              }),
+            }
+          );
+          if (!res.ok) return null;
+          const j = await res.json();
+          const raw = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+          const match = raw.match(/<svg[\s\S]*<\/svg>/i);
+          return match ? match[0] : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      async function handleCommand(rawText) {
+        const clean = (rawText || '').trim();
+        if (!clean) return;
+        showCaption('');
+        if (/^(?:thank\s*you|thanks(?:\s+minnie)?|bye(?:\s+minnie)?|goodbye|done|stop\s+listening)\b[.!?\s]*$/i.test(clean)) {
+          realtime = false;
+          realtimeBtn.className = 'pill-btn';
+          realtimeLabel.textContent = 'TAP';
+          addBubble('user', clean);
+          const bye = "Anytime, PB! Tap me whenever you need me.";
+          showCloudBubble({ cloud_text: bye, animation: 'sit', sound: 'none' });
+          addBubble('assistant', bye);
+          speakText(bye);
+          return;
+        }
+        addBubble('user', clean);
+        history.push({ role: 'user', content: clean });
+        setState('thinking');
+
+        // Check local break schedule / reminder command first
+        const breakMatch = clean.match(/\bbreak(?:s| schedule)?\s+(?:every\s+)?(\d{1,3})\s*(?:min|mins|minutes?)\b/i);
+        if (breakMatch) {
+          const mins = Math.max(5, Math.min(180, Number(breakMatch[1])));
+          const tr = loadTracker();
+          saveTracker({ ...tr, breakMin: mins, escalations: 0 });
+          const msg = "Got it PB, I'll remind you for a break every " + mins + " minutes!";
+          showCloudBubble({ cloud_text: msg, animation: 'sit', sound: 'soft_woof' });
+          addBubble('assistant', msg);
+          speakText(msg);
+          return;
+        }
+        const remMatch = clean.match(/^remind\s+me\s+in\s+(\d{1,3})\s*(min|mins|minutes?|hr|hrs|hours?)\s+(?:to\s+)?(.+)$/i);
+        if (remMatch) {
+          const n = Number(remMatch[1]);
+          const isHr = /^hr|^hour/i.test(remMatch[2]);
+          const tr = loadTracker();
+          tr.reminders.push({ text: remMatch[3].trim(), dueAt: Date.now() + n * (isHr ? 3600000 : 60000), fired: false });
+          saveTracker(tr);
+          const msg = "On it PB! I'll bark in " + n + (isHr ? " hr" : " min") + " for: " + remMatch[3].trim();
+          showCloudBubble({ cloud_text: msg, animation: 'tilt_head', sound: 'soft_woof' });
+          addBubble('assistant', msg);
+          speakText(msg);
+          return;
+        }
+
+        // Deterministic native Android control (open apps, read screen, overwrite/type, click, dropdown, toggle, call)
+        if (hasAndroid() && typeof window.MinnieNative.runCommand === 'function') {
+          const nativeReply = window.MinnieNative.runCommand(clean);
+          if (nativeReply && nativeReply.trim()) {
+            history.push({ role: 'assistant', content: nativeReply });
+            showCloudBubble({ cloud_text: nativeReply, animation: 'tilt_head', sound: 'none' });
+            addBubble('assistant', nativeReply);
+            speakText(nativeReply);
+            return;
+          }
+        }
+
+        // Optional PC Bridge pass-through if PB explicitly commands "on PC" / "on computer" / configured
+        if (pcUrl && /\b(on pc|on computer|on windows|on desktop|screenshot|terminal)\b/i.test(clean)) {
+          try {
+            const pcRes = await fetch(pcUrl.replace(/\/$/, '') + '/api/jarvis/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ message: clean }),
+            });
+            if (pcRes.ok) {
+              const txt = await pcRes.text();
+              const deltas = txt.split('\n').filter((l) => l.startsWith('data:')).map((l) => {
+                try { return JSON.parse(l.slice(5)).delta || ''; } catch { return ''; }
+              }).join('');
+              if (deltas) {
+                history.push({ role: 'assistant', content: deltas });
+                addBubble('assistant', deltas);
+                speakText(deltas);
+                return;
+              }
+            }
+          } catch (e) {}
+        }
+
+        let reply = await callGemini(clean);
+        if (!reply) {
+          reply = "Sorry PB, I couldn't reach Google AI right now. Please check your internet connection.";
+          addBubble('assistant', reply);
+          speakText(reply);
+          return;
+        }
+
+        let extra = null;
+        const m = reply.match(/^\[ACTION:(\{.+?\})\]\s*/);
+        if (m) {
+          reply = reply.slice(m[0].length).trim();
+          try {
+            const act = JSON.parse(m[1]);
+            if (act.type === 'draw') {
+              const svg = await generateSvgSketch(act.prompt || clean);
+              if (svg) extra = { svg: svg };
+              if (!reply) reply = 'Here is your drawing, PB.';
+            } else if (act.type === 'code') {
+              const codeReply = await callGemini('Write concise, clean production code for: ' + (act.prompt || clean));
+              if (codeReply) {
+                extra = { code: codeReply.replace(/```[a-z]*\n?|```/g, '').trim() };
+                reply = reply || "Here is the code I wrote for you, PB.";
+              }
+            } else {
+              const result = await runNativeAction(act);
+              if (!reply) reply = result ? 'Done, PB.' : "Sorry PB, I couldn't open that on this device.";
+            }
+          } catch (e) {}
+        }
+
+        let bubbleCfg = { cloud_text: reply };
+        if (reply.trim().startsWith('{')) {
+          try {
+            const j = JSON.parse(reply.trim());
+            if (j.cloud_text) {
+              reply = String(j.cloud_text).trim();
+              bubbleCfg = j;
+            }
+          } catch (e) {}
+        }
+
+        history.push({ role: 'assistant', content: reply });
+        showCloudBubble(bubbleCfg);
+        addBubble('assistant', reply, extra);
+        speakText(reply);
+      }
+
+      // Screen-time & reminder loop runs quietly and only activates when PB schedules breaks/reminders by voice
+      (function initCompanionRoutine() {
+        setInterval(() => {
+          const cur = loadTracker();
+          if ((!cur.reminders || cur.reminders.length === 0) && cur.breakMin <= 0) return;
+          cur.continuousSec += 30;
+          const dueRem = (cur.reminders || []).find((r) => !r.fired && Date.now() >= r.dueAt);
+          if (dueRem) {
+            dueRem.fired = true;
+            saveTracker(cur);
+            showCloudBubble({
+              cloud_text: '*Woof!* Reminder for PB: ' + dueRem.text,
+              animation: 'bark_soft',
+              sound: 'soft_woof',
+              actions: ['Done', 'Snooze 10m'],
+            });
+            speakText('Reminder for PB: ' + dueRem.text);
+            return;
+          }
+          if (cur.breakMin > 0 && cur.continuousSec >= cur.breakMin * 60 && Date.now() >= cur.snoozeUntil) {
+            const loud = cur.escalations >= 1;
+            cur.escalations += 1;
+            cur.snoozeUntil = Date.now() + 300000;
+            saveTracker(cur);
+            const msg = loud
+              ? '*BARK!* Seriously PB, put the phone down for 5 minutes!'
+              : "Screen time's creeping up, PB—5-minute stretch?";
+            showCloudBubble({
+              cloud_text: msg,
+              animation: loud ? 'bark_loud' : 'tilt_head',
+              sound: loud ? 'loud_bark' : 'soft_woof',
+              actions: ['Take Break', 'Snooze 10m'],
+            });
+            speakText(msg.replace(/\*[^*]+\*/g, '').trim());
+            return;
+          }
+          saveTracker(cur);
+        }, 30000);
+      })();
+
+      // Native speech callbacks invoked by Android Kotlin / iOS Swift
+      window.__minnieSpeechPartial = function (txt) {
+        showCaption('“' + txt + '”');
+      };
+      window.__minnieSpeechResult = function (txt) {
+        showCaption('');
+        if (txt && txt.trim()) {
+          void handleCommand(txt);
+        } else {
+          setState('idle');
+        }
+      };
+      window.__minnieSpeechError = function (err) {
+        showCaption(err || 'Mic stopped');
+        setState('idle');
+      };
+
+      function startListening() {
+        if (currentState === 'listening') {
+          stopAll();
+          return;
+        }
+        if (currentState === 'speaking' || currentState === 'thinking') {
+          stopAll();
+        }
+        setState('listening');
+        showCaption('Listening…');
+
+        if (hasAndroid() && typeof window.MinnieNative.startSpeech === 'function') {
+          window.MinnieNative.startSpeech();
+          return;
+        }
+        if (hasIOS()) {
+          window.webkit.messageHandlers.minnie.postMessage({ type: 'listen' });
+          return;
+        }
+        const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (Ctor) {
+          const rec = new Ctor();
+          rec.lang = 'en-US';
+          rec.interimResults = true;
+          let finalTxt = '';
+          rec.onresult = (ev) => {
+            let interim = '';
+            for (let i = ev.resultIndex; i < ev.results.length; i++) {
+              const r = ev.results[i];
+              if (r.isFinal) finalTxt += r[0].transcript;
+              else interim += r[0].transcript;
+            }
+            if (interim || finalTxt) showCaption('“' + (finalTxt + interim).trim() + '”');
+          };
+          rec.onerror = () => { setState('idle'); };
+          rec.onend = () => {
+            webRec = null;
+            if (finalTxt.trim()) void handleCommand(finalTxt.trim());
+            else setState('idle');
+          };
+          webRec = rec;
+          rec.start();
+          return;
+        }
+        showCaption('Microphone not available here — type below.');
+        setState('idle');
+      }
+
+      avatarWrap.addEventListener('click', startListening);
+      micBtn.addEventListener('click', startListening);
+      stopBtn.addEventListener('click', function () {
+        realtime = false;
+        realtimeBtn.className = 'pill-btn';
+        realtimeLabel.textContent = 'TAP';
+        stopAll();
+      });
+
+      realtimeBtn.addEventListener('click', function () {
+        realtime = !realtime;
+        realtimeBtn.className = 'pill-btn' + (realtime ? ' active' : '');
+        realtimeLabel.textContent = realtime ? 'REALTIME' : 'TAP';
+        if (currentState === 'idle') statusText.textContent = realtime ? 'TAP MINNIE TO TALK' : 'STANDBY';
+      });
+
+      muteBtn.addEventListener('click', function () {
+        muted = !muted;
+        muteBtn.textContent = muted ? '🔇' : '🔊';
+        if (muted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      });
+
+      clearBtn.addEventListener('click', function () {
+        history = [];
+        chatLog.innerHTML = '<div class="bubble assistant">Fresh start, PB. Right beside you.</div>';
+      });
+
+      cmdForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const val = cmdInput.value.trim();
+        if (!val) return;
+        cmdInput.value = '';
+        void handleCommand(val);
+      });
+
+      settingsBtn.addEventListener('click', function () {
+        cfgApiKey.value = apiKey;
+        cfgPcUrl.value = pcUrl;
+        settingsModal.style.display = 'flex';
+      });
+      closeSettings.addEventListener('click', function () {
+        settingsModal.style.display = 'none';
+      });
+      saveSettings.addEventListener('click', function () {
+        if (cfgApiKey.value.trim()) {
+          apiKey = cfgApiKey.value.trim();
+          localStorage.setItem(STORAGE_KEY, apiKey);
+          if (hasAndroid() && typeof window.MinnieNative.setApiKey === 'function') {
+            window.MinnieNative.setApiKey(apiKey);
+          }
+        }
+        pcUrl = cfgPcUrl.value.trim();
+        localStorage.setItem(PC_URL_KEY, pcUrl);
+        settingsModal.style.display = 'none';
+      });
+
+      function refreshAndroidPermsUi() {
+        const permBar = document.getElementById('permBar');
+        if (!permBar || !hasAndroid()) return;
+        const N = window.MinnieNative;
+        const hasOverlay = typeof N.hasOverlayPermission === 'function' && N.hasOverlayPermission();
+        const hasAcc = typeof N.hasAccessibilityPermission === 'function' && N.hasAccessibilityPermission();
+        const wakeOn = typeof N.isHandsFreeWakeEnabled === 'function' && N.isHandsFreeWakeEnabled();
+        const petOn = typeof N.isFloatingPetEnabled === 'function' && N.isFloatingPetEnabled();
+        const btnFloat = document.getElementById('btnFloatPerm');
+        const btnAcc = document.getElementById('btnAccPerm');
+        const btnAssist = document.getElementById('btnAssistPerm');
+        const btnWake = document.getElementById('btnWakeToggle');
+        const btnSummon = document.getElementById('btnSummonOverlay');
+        if (btnFloat) {
+          btnFloat.className = 'pill-btn' + (hasOverlay && petOn ? ' active' : '');
+          btnFloat.textContent = !hasOverlay ? 'Enable Floating Pet' : (petOn ? '✓ Floating Pet ON' : 'Floating Pet OFF');
+          btnFloat.onclick = () => {
+            if (!hasOverlay) N.requestOverlayPermission();
+            else { N.setFloatingPetEnabled(!petOn); setTimeout(refreshAndroidPermsUi, 200); }
+          };
+        }
+        if (btnAcc) {
+          btnAcc.className = 'pill-btn' + (hasAcc ? ' active' : '');
+          btnAcc.textContent = hasAcc ? '✓ 3rd-Party Control ON' : 'Enable 3rd-Party Control';
+          btnAcc.onclick = () => !hasAcc && N.requestAccessibilityPermission();
+        }
+        if (btnAssist) {
+          btnAssist.onclick = () => typeof N.openAssistantSettings === 'function' && N.openAssistantSettings();
+        }
+        if (btnWake) {
+          btnWake.className = 'pill-btn' + (wakeOn ? ' active' : '');
+          btnWake.textContent = wakeOn ? '✓ Voice Wake: ON' : 'Voice Wake: OFF';
+          btnWake.onclick = () => {
+            if (typeof N.setHandsFreeWake === 'function') N.setHandsFreeWake(!wakeOn);
+            setTimeout(refreshAndroidPermsUi, 200);
+          };
+        }
+        if (btnSummon) {
+          btnSummon.onclick = () => {
+            if (!hasOverlay) N.requestOverlayPermission();
+            else if (typeof N.summonOverlay === 'function') N.summonOverlay();
+          };
+        }
+        permBar.style.display = 'flex';
+      }
+      window.__minnieRefreshPerms = refreshAndroidPermsUi;
+      window.__minnieSummonVoice = function () {
+        if (currentState !== 'listening') startListening();
+      };
+      if (hasAndroid()) {
+        if (!apiKey && typeof window.MinnieNative.getApiKey === 'function') {
+          apiKey = window.MinnieNative.getApiKey() || '';
+        } else if (apiKey && typeof window.MinnieNative.setApiKey === 'function') {
+          window.MinnieNative.setApiKey(apiKey);
+        }
+        refreshAndroidPermsUi();
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+# dependencies
+node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js & caches
+/.next/
+/out/
+/build
+/.cache/
+
+# misc & secrets
+.DS_Store
+*.pem
+*.jks
+.env*
+!.env.example
+
+# logs & runtime pids
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.log
+*.pid
+dev.log
+dev.out.log
+server.log
+db/*.db
+db/*.db-journal
+
+# build outputs (>100MB unpacked electron binaries & android build intermediates)
+/dist/
+/mobile-app/android/.gradle/
+/mobile-app/android/build/
+/mobile-app/android/app/build/
+/mobile-app/android/.idea/
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+local-*
+.claude
+.z-ai-config
+test
+prompt
+tool-results/
+
+# Skills directory
+/skills/

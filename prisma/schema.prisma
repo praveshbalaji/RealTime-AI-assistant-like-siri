@@ -1,0 +1,132 @@
+// JARVIS Realtime AI Assistant - Prisma Schema
+// Database: SQLite (sandbox). Schema is portable to PostgreSQL/SQL Server
+// by changing the datasource provider when moving to the production .NET stack.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// A registered user of the JARVIS system.
+model User {
+  id           String         @id @default(cuid())
+  email        String         @unique
+  name         String?
+  avatarUrl    String?
+  role         String         @default("operator") // operator | admin | viewer
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  sessions     Session[]
+  conversations Conversation[]
+  commands     Command[]
+  settings     Setting[]
+}
+
+/// An authenticated session (web + voice).
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token        String   @unique
+  client       String   @default("web") // web | desktop | mobile
+  startedAt    DateTime @default(now())
+  endedAt      DateTime?
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// A conversation thread (one per user, can be branched later).
+model Conversation {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String    @default("Untitled thread")
+  summary      String?
+  pinned       Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  messages     Message[]
+
+  @@index([userId])
+}
+
+/// A single message inside a conversation.
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String       // user | assistant | system
+  content        String
+  tokens         Int          @default(0)
+  model          String?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId])
+  @@index([role])
+}
+
+/// A recognized voice/text command, with the action it triggered.
+model Command {
+  id           String   @id @default(cuid())
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  transcript   String
+  intent       String?  // chat | navigate | toggle | query | set | unknown
+  target       String?  // module name, e.g. "dashboard"
+  payload      String?  // JSON string of structured params
+  status       String   @default("executed") // executed | failed | pending
+  latencyMs    Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@index([intent])
+  @@index([createdAt])
+}
+
+/// A connected device / endpoint the assistant can act on (simulated).
+model Device {
+  id           String   @id @default(cuid())
+  name         String
+  kind         String   // sensor | display | gateway | iot | workstation
+  location     String?
+  status       String   @default("online") // online | offline | standby | error
+  vendor       String?
+  firmware     String?
+  metadata     String?  // JSON string
+  lastSeenAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([status])
+  @@index([kind])
+}
+
+/// Time-series metric snapshot (CPU / MEM / network / inference latency).
+model MetricSnapshot {
+  id           String   @id @default(cuid())
+  kind         String   // cpu | memory | network | latency | inference
+  value        Float
+  unit         String   @default("%")
+  source       String   @default("jarvis-edge")
+  createdAt    DateTime @default(now())
+
+  @@index([kind, createdAt])
+}
+
+/// Key/value user settings (voice, theme, model, etc.).
+model Setting {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key          String
+  value        String
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, key])
+  @@index([userId])
+}

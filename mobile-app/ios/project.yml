@@ -1,0 +1,22 @@
+name: Minnie
+options:
+  bundleIdPrefix: com.pb
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  Minnie:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Minnie
+      - path: ../www
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pb.minnie
+        INFOPLIST_FILE: Minnie/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
